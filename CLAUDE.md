@@ -6,10 +6,13 @@ Toda mensagem que o robô manda para cliente segue `REGRAS-DO-ROBO.md`:
 mensagens **separadas** (nunca um bloco longo), foto do catálogo **sempre com
 nome, descrição e valor** (quantidade só se o cliente perguntar, e só produto
 que está no catálogo), **tom otimista** com um elogio ao produto logo depois de
-apresentá-lo, e o robô **apenas responde, nunca inicia nem dispara**.
+apresentá-lo, **nunca informação do sistema** (código, SKU, ID de pedido, nome
+de robô ou de atendimento numerado, nada técnico), **uma mensagem por opção**
+com tamanho, cor e valor juntos, e o robô **apenas responde, nunca inicia nem
+dispara**.
 
 Ao escrever ou alterar qualquer prompt do robô, reler esse arquivo e manter
-todas as quatro regras.
+todas as seis regras.
 
 ## Como trabalhar aqui
 
