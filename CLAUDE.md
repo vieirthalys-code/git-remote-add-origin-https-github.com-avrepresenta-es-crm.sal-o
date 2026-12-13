@@ -11,8 +11,14 @@ de robô ou de atendimento numerado, nada técnico), **uma mensagem por opção*
 com tamanho, cor e valor juntos, e o robô **apenas responde, nunca inicia nem
 dispara**.
 
+Soma-se a isso: **escrever como gente, não como texto gerado** (sem "Claro!",
+"Fico à disposição", "Prezado cliente", sem marcação, sem linguagem de folheto)
+e o **jeito de vender** — entender antes de oferecer, no máximo uma pergunta por
+resposta, validar a objeção antes de responder, recolocar valor em vez de dar
+desconto, e pedir a decisão com pergunta fechada sobre uma opção.
+
 Ao escrever ou alterar qualquer prompt do robô, reler esse arquivo e manter
-todas as seis regras.
+todas as nove regras.
 
 ## Como trabalhar aqui
 
