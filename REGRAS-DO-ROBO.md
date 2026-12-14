@@ -153,3 +153,33 @@ espaça: a primeira mensagem sai entre 2 e 10 segundos da chegada do cliente, e
 cada mensagem seguinte espera de **2,5 a 4,5 segundos**. É de propósito —
 mensagem instantânea em sequência é o jeito mais rápido de o cliente perceber
 que está falando com robô.
+
+## 10. O que o cliente já disse continua valendo (ficha do cliente)
+
+Duas coisas faziam o robô reperguntar, e nenhuma era falta de ordem no prompt
+(a ordem "nunca faça a mesma pergunta duas vezes" já existia):
+
+1. O histórico que vai para o modelo é **cortado em 14 mil caracteres**, dos mais
+   antigos para os mais novos. Conversa longa perde o começo.
+2. Depois de 24 horas sem mensagem, o prompt declarava "início de novo
+   atendimento" e mandava **não retomar perguntas de conversas anteriores**. O
+   cliente que voltava no dia seguinte era tratado do zero, de propósito.
+
+Agora o nó `VENDAS | REGRAS DA LOJA NO PROMPT` monta uma **ficha do cliente** a
+partir do contexto completo, e ela entra no prompt depois de tudo:
+
+- tamanho e numeração que ele informou
+- cor que ele pediu
+- quantidade, teto de gasto, forma de pagamento e entrega que ele citou
+- produtos que já foram mostrados a ele
+
+A ficha é montada por código, lendo as mensagens **do cliente**, então não depende
+de o modelo lembrar e não é afetada pelo corte dos 14 mil caracteres. Pergunta do
+cliente não vira preferência: *"quanto é o frete?"* não entra como forma de
+entrega.
+
+A regra 16 fecha o outro buraco: mesmo no bloco de novo atendimento, preferência
+de cliente continua valendo. "Não retomar" passa a valer só para cobrança,
+pagamento e etapa encerrada. Se precisar confirmar, o robô confirma afirmando
+("era a branca M, certo?"), nunca perguntando do zero. E se o cliente mudar de
+ideia agora, vale o que ele acabou de dizer.
