@@ -36,18 +36,53 @@ As esperas de 8 a 10 segundos entre mensagens **não** ocupam lugar: são
 parâmetro mandado para a API do WhatsApp (`options_message.delay` e
 `typing_ms`), quem espera é o provedor.
 
+## Feito em 14/12: limite de login por IP, de 20 para 120
+
+`CRM_LOGIN_RATE` não era variável, e sim um **binding de rate limit** do
+Cloudflare no worker `crmvendas` (namespace 35002). O código, na função
+`securityLimit`, conta por `CF-Connecting-IP` quando o caminho é
+`/api/login-session`. Com 20 por minuto, 100 pessoas atrás do mesmo IP de
+escritório davam HTTP 429 a partir da 21ª.
+
+Agora está **120 por minuto por IP**. O `CRM_API_RATE` continua 180 por minuto,
+e para chamada com token ele conta por token, não por IP.
+
+Como foi feito, sem derrubar nada e sem perder segredo:
+
+1. O método foi testado primeiro num worker descartável (`av-teste-binding-inherit`,
+   já apagado), para confirmar que `{"type":"inherit","name":"X"}` preserva o
+   binding existente. Confirmado para `plain_text`, `secret_text` e `ratelimit`.
+2. `PATCH /workers/scripts/crmvendas/settings`, em `multipart/form-data` com a
+   parte `settings` (JSON puro dá HTTP 415), mandando os 23 bindings como
+   `inherit` e só o `CRM_LOGIN_RATE` declarado com o limite novo. A lista foi
+   montada a partir da configuração lida na hora, não digitada.
+3. Conferido depois: 24 bindings antes, 24 depois, nenhum faltando nem com tipo
+   trocado, os 7 segredos no lugar.
+
+**Para voltar atrás:** o worker `crmvendas` está na versão 92. A versão
+anterior é a 91 (`38151829-2066-4f03-8178-eb2e49e14824`, de 13/12). Voltar para
+ela restaura código e bindings juntos.
+
+Atenção de segurança: esse limite por IP é a trava de força bruta na borda.
+Com 120 por minuto, uma tentativa de adivinhar senha a partir de um único IP
+passa a ter mais fôlego. A proteção que resolve isso de verdade é contar
+tentativa **por conta**, não por IP, e isso exige mexer no código do worker
+`crmvendas`, que não é meu.
+
+## O que NÃO deve ser feito: subir max_connections
+
+`max_connections` tem contexto `postmaster`: **só muda com restart do
+Postgres**, o que derruba CRM, robô e Chatwoot juntos. E a medição mostra que
+não é necessário: com a consulta mais pesada em 1 ms, as cerca de 60 conexões
+livres atendem milhares de consultas por segundo. Se um dia for preciso, o
+caminho sem parada é PgBouncer na frente, não o restart.
+
 ## O que falta, e só pelo painel do Cloudfy
 
 1. **Número de workers e concorrência do n8n.** Não dá para ler com acesso de
    leitura; é configuração de infraestrutura. Para atender 100 ao mesmo tempo em
    poucos segundos são necessários da ordem de 100 lugares.
-2. **Conexões do Postgres.** O servidor aceita **100 no total** e 37 já estão em
-   uso em repouso (12 do pool do n8n, 4 do Chatwoot, 9 das APIs Supabase e da
-   ponte, mais processos internos). Sobram cerca de 60. Como cada consulta dura
-   1 ms, a conexão gira rápido e isso só vira problema se a concorrência for
-   muito alta — mas é o teto de cima. Subir `max_connections`, ou pôr um
-   PgBouncer na frente, remove o teto.
-3. **Teste de carga real do caminho do robô.** Não foi feito. Não dá para rodar
+2. **Teste de carga real do caminho do robô.** Não foi feito. Não dá para rodar
    contra produção sem mandar mensagem de verdade para cliente, e duplicar o
    workflow não passa pelo limite de tamanho da ferramenta (o JSON tem 567 mil
    caracteres).
