@@ -6,7 +6,7 @@ arquivo que já existia foi apagado ou alterado.
 
 ## Onde cada coisa mora
 
-**Banco (Postgres do Cloudfy)** — 19 tabelas novas, todas com nome começando
+**Banco (Postgres do Cloudfy)** — 20 tabelas novas, todas com nome começando
 em `crm_atend_`, e as funções que mexem nelas. Os arquivos que criam tudo isso
 estão em `sql/`:
 
@@ -24,9 +24,15 @@ estão em `sql/`:
   guarda a conversa, devolve as falas e controla a fila de envio. Essa função
   **não** é liberada para o site: só o n8n, que tem a senha do banco, a
   alcança.
-- `atendimento-fase2-ensaio.sql`, `atendimento-fase3-ensaio.sql` e
-  `atendimento-fase4-ensaio.sql` — os ensaios que conferem tudo e desfazem no
-  fim.
+- `atendimento-fase5-backup.sql` — o backup diário: a tabela
+  `crm_atend_backups` (o caderno de tudo que já foi guardado),
+  `crm_atend_backup_exportar()`, que monta num arquivo só todas as tabelas da
+  Central, com o nome e o tipo de cada coluna e o texto de todas as funções, e
+  `crm_atend_backup_situacao()`, que responde se o backup está em dia. Nada
+  disso é liberado para o site.
+- `atendimento-fase2-ensaio.sql`, `atendimento-fase3-ensaio.sql`,
+  `atendimento-fase4-ensaio.sql` e `atendimento-fase5-ensaio.sql` — os ensaios
+  que conferem tudo e desfazem no fim.
 
 Tetos gravados no banco, como o edital pede: 10 setores, 25 pessoas na equipe,
 3 administradores, 3 supervisores, 20 atendentes.
@@ -79,6 +85,13 @@ chama a função no banco. Quem autoriza é a sessão do CRM, a mesma de
    direto para a origem. Essa rota antiga não foi tocada.
 3. n8n: o fluxo `tSLy1vPUSyxjK11s`, ativo, mais os dois fluxos do WhatsApp
    oficial, `vPCrDtoTrm6LLyeR` e `OjO301nw252LpmAt`, também ativos.
+4. n8n: o fluxo `AV Central de Atendimento - BACKUP DIARIO DO BANCO
+   (GOOGLE DRIVE)` (id `RudwS3RpwhNNy9un`), ativo, todo dia às 03:50 de
+   Brasília. É o mesmo desenho do backup do CRM Jurídico, que já roda: monta o
+   arquivo, compacta, manda para a mesma pasta do Google Drive, confere que
+   chegou pelo número do arquivo e pela impressão digital do conteúdo, e só
+   então marca como salvo. Se não confirmar, o fluxo para com erro e avisa.
+   Arquivo com mais de 45 dias é apagado, e nunca abaixo de sete guardados.
 
 Para desfazer: apagar a rota `/api/atendimento*` no Cloudflare, desativar o
 fluxo no n8n e tirar as três inserções do worker. As tabelas podem ficar — elas
@@ -109,7 +122,19 @@ não atrapalham nada e não são lidas por nenhuma tela antiga.
   ao salvar é exatamente o que foi digitado.
 - O arquivo da tela que está no ar é byte a byte igual ao deste repositório
   (sha256 `fcb79ac8bc92f3039d3540c88b52063a03ecb1490c69a53362af4c9219ef4802`).
-- Depois de cada ensaio, as 19 tabelas voltaram a zero registro.
+- Ensaio da fase 5, em produção: 22 de 22 (execução n8n 759507), cobrindo o
+  arquivo que abre e diz o formato, as 19 tabelas da Central inteiras dentro
+  dele, a mensagem sigilosa e o atendimento sigiloso guardados, o nome e o tipo
+  de cada coluna e o texto das 16 funções (é o que faz dar para voltar), a
+  impressão digital que repete quando o conteúdo é o mesmo e muda quando o
+  conteúdo muda, e o site sem permissão nem de gerar backup nem de ver o
+  caderno.
+- Backup de verdade no Google Drive, rodado à mão uma vez (execução n8n
+  759553): arquivo `crm-atendimento-backup-2026-12-15_1141.json.gz`, 29.979
+  bytes, com as 19 tabelas, registrado no caderno como `SALVO_NO_DRIVE` e
+  conferido pela impressão digital. Perguntando ao banco como está o backup:
+  `em_dia: true`.
+- Depois de cada ensaio, as 20 tabelas voltaram a zero registro.
 
 ## O que ainda falta para a prova de conceito do edital
 
