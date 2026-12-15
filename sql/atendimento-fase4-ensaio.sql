@@ -41,11 +41,12 @@ BEGIN
          (v_emp, 1, '2', 'Protocolo Geral', v_prot, 2);
   INSERT INTO public.crm_atend_config
     (empresa_id, ia_primeiro_atendimento, ia_retoma_apos_encerrar,
-     msg_saudacao, msg_menu, msg_fora_horario, msg_espera)
-  VALUES (v_emp, true, true, NULL, NULL, NULL, NULL)
+     msg_saudacao, msg_menu, msg_fora_horario, msg_espera, exigir_2fa_admin, ia_contexto)
+  VALUES (v_emp, true, true, NULL, NULL, NULL, NULL, false, NULL)
   ON CONFLICT (empresa_id) DO UPDATE SET
     ia_primeiro_atendimento = true, ia_retoma_apos_encerrar = true,
-    msg_saudacao = NULL, msg_menu = NULL, msg_fora_horario = NULL, msg_espera = NULL;
+    msg_saudacao = NULL, msg_menu = NULL, msg_fora_horario = NULL, msg_espera = NULL,
+    exigir_2fa_admin = false, ia_contexto = NULL;
   -- hoje aberto o dia inteiro
   INSERT INTO public.crm_atend_horarios (empresa_id, dia_semana, inicio, fim)
   VALUES (v_emp, v_hoje, '00:00:00', '23:59:59');
@@ -266,24 +267,76 @@ BEGIN
       || CASE WHEN (r->>'ia_ativa') = 'false' AND r->>'acao' <> 'IA'
               THEN 'ok' ELSE 'FALHOU ' || r::text END;
 
+  -- --------------------------------- os numeros oficiais, pela tela
+  UPDATE public.crm_atend_equipe SET papel = 'ATENDENTE'
+   WHERE empresa_id = v_emp AND usuario_id = v_adm;
+  r := public.crm_atend_cadastro_api(v_emp, tk_adm, 'canal_salvar',
+       jsonb_build_object('slot', 1, 'phone_number_id', '777700009999'));
+  res := res || E'\n29 atendente comum nao mexe nos numeros oficiais: '
+      || CASE WHEN r->>'erro' = 'SO_ADMINISTRADOR' THEN 'ok' ELSE 'FALHOU ' || r::text END;
+  UPDATE public.crm_atend_equipe SET papel = 'ADMIN'
+   WHERE empresa_id = v_emp AND usuario_id = v_adm;
+
+  r := public.crm_atend_cadastro_api(v_emp, tk_adm, 'canal_salvar',
+       jsonb_build_object('slot', 2, 'phone_number_id', FONE2,
+                          'numero', '+55 15 3000-0002', 'nome', 'Ouvidoria',
+                          'setor_padrao_id', v_ouv));
+  res := res || E'\n30 o administrador cadastra o numero oficial pela tela: '
+      || CASE WHEN r->>'ok' = 'true' THEN 'ok' ELSE 'FALHOU ' || r::text END;
+
+  r := public.crm_atend_cadastro_api(v_emp, tk_adm, 'canal_salvar',
+       jsonb_build_object('slot', 1, 'phone_number_id', 'nao-e-numero'));
+  res := res || E'\n31 identificador de numero sem pe nem cabeca e recusado: '
+      || CASE WHEN r->>'erro' = 'IDENTIFICADOR_INVALIDO' THEN 'ok' ELSE 'FALHOU ' || r::text END;
+
+  r := public.crm_atend_cadastro_api(v_emp, tk_adm, 'canal_listar');
+  res := res || E'\n32 a tela mostra os dois numeros, com o setor de cada um: '
+      || CASE WHEN jsonb_array_length(coalesce(r->'canais','[]'::jsonb)) = 2
+                   AND EXISTS (SELECT 1 FROM jsonb_array_elements(r->'canais') c
+                                WHERE c->>'slot' = '2' AND c->>'setor_padrao' = 'Ouvidoria')
+                   AND EXISTS (SELECT 1 FROM jsonb_array_elements(r->'canais') c
+                                WHERE c->>'slot' = '1' AND c->>'phone_number_id' = FONE1)
+              THEN 'ok' ELSE 'FALHOU ' || r::text END;
+
+  r := public.crm_atend_cadastro_api(v_emp, tk_adm, 'canal_remover',
+       jsonb_build_object('slot', 1));
+  res := res || E'\n33 numero com atendimento aberto nao sai do ar sem querer: '
+      || CASE WHEN r->>'erro' = 'CANAL_COM_ATENDIMENTO' THEN 'ok' ELSE 'FALHOU ' || r::text END;
+
+  -- ------------------------- o que o robo pode dizer, escrito pela tela
+  r := public.crm_atend_cadastro_api(v_emp, tk_adm, 'config_salvar',
+       jsonb_build_object('ia_contexto',
+         'Atendimento de segunda a sexta, das 8h as 17h. Pedido de copia de lei pelo balcao do protocolo.'));
+  res := res || E'\n34 o administrador escreve o que o robo pode dizer: '
+      || CASE WHEN r->>'ok' = 'true'
+                   AND (SELECT ia_contexto FROM public.crm_atend_config WHERE empresa_id = v_emp)
+                       LIKE '%balcao do protocolo%'
+              THEN 'ok' ELSE 'FALHOU ' || r::text END;
+
+  r := public.crm_atend_robo_api('entrada', jsonb_build_object(
+       'phone_number_id', FONE1, 'numero', '5515999997777', 'texto', 'oi'));
+  res := res || E'\n35 e isso chega ao robo junto com a mensagem: '
+      || CASE WHEN (r->>'ia_contexto') LIKE '%8h as 17h%'
+              THEN 'ok' ELSE 'FALHOU ' || coalesce(r->>'ia_contexto','(vazio)') END;
+
   -- ------------------------------------------------------- permissao
-  res := res || E'\n29 o site nao tem permissao na porta do robo: '
+  res := res || E'\n36 o site nao tem permissao na porta do robo: '
       || CASE WHEN NOT has_function_privilege('crm_vendas_runtime',
                      'public.crm_atend_robo_api(text,jsonb)', 'EXECUTE')
               THEN 'ok' ELSE 'FALHOU' END;
 
   SELECT count(*) INTO v_n FROM public.crm_atend_auditoria
    WHERE empresa_id = v_emp AND usuario_email = 'robo' AND acao = 'ATENDIMENTO_ABERTO';
-  res := res || E'\n30 o registro mostra os atendimentos que o robo abriu: '
+  res := res || E'\n37 o registro mostra os atendimentos que o robo abriu: '
       || CASE WHEN v_n >= 4 THEN 'ok (' || v_n || ')' ELSE 'FALHOU (' || v_n || ')' END;
 
   r := public.crm_atend_robo_api('nao_existe_essa', '{}'::jsonb);
-  res := res || E'\n31 acao desconhecida recusada: '
+  res := res || E'\n38 acao desconhecida recusada: '
       || CASE WHEN r->>'erro' = 'ACAO_DESCONHECIDA' THEN 'ok' ELSE 'FALHOU ' || r::text END;
 
   RETURN res || E'\n' ||
     CASE WHEN position('FALHOU' IN res) = 0
-         THEN '==> 31 de 31 passaram.'
+         THEN '==> 38 de 38 passaram.'
          ELSE '==> TEM FALHA ACIMA.' END;
 END;
 $fn$;

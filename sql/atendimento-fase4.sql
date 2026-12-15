@@ -50,6 +50,14 @@ CREATE INDEX IF NOT EXISTS crm_atend_mensagens_wa_ix
   WHERE wa_id IS NOT NULL;
 
 -- ---------------------------------------------------------------------
+-- O que o robo pode dizer: texto que o administrador escreve na tela e
+-- que entra no pedido da IA. Sem isso a IA so sabe conversar, nao sabe
+-- nada sobre a casa, e por regra nao pode inventar.
+-- ---------------------------------------------------------------------
+ALTER TABLE public.crm_atend_config
+  ADD COLUMN IF NOT EXISTS ia_contexto text;
+
+-- ---------------------------------------------------------------------
 -- RLS igual ao resto: o site so enxerga a propria empresa, e so le
 -- ---------------------------------------------------------------------
 DO $rls$
@@ -332,6 +340,7 @@ BEGIN
       'mensagem_id', v_id,
       'aberto', public.crm_atend_aberto(v_can.empresa_id, v_tk.setor_id),
       'acao', v_acao,
+      'ia_contexto', NULLIF(btrim(coalesce(v_cfg.ia_contexto, '')), ''),
       'falas', v_fala,
       'menu', v_menu,
       'historico', v_hist);

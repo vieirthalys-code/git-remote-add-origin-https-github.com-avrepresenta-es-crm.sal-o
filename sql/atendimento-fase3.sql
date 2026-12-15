@@ -207,7 +207,7 @@ BEGIN
   -- ---------- o segundo fator de quem e administrador ----------
   v_escreve := v_acao NOT IN (
     'limites','setor_listar','equipe_listar','etiqueta_listar','resposta_listar',
-    'horario_listar','feriado_listar','menu_listar','config_ler',
+    'horario_listar','feriado_listar','menu_listar','config_ler','canal_listar',
     '2fa_estado','2fa_iniciar','2fa_confirmar','2fa_validar','2fa_reserva');
 
   IF v_admin AND v_escreve THEN
@@ -824,7 +824,7 @@ BEGIN
         'empresa_id', p_empresa,
         'ia_primeiro_atendimento', true, 'ia_retoma_apos_encerrar', true,
         'distribuicao', 'MENOS_OCUPADO', 'max_simultaneos_padrao', 5,
-        'retencao_meses', 60, 'exigir_2fa_admin', true)));
+        'retencao_meses', 60, 'exigir_2fa_admin', true, 'ia_contexto', null)));
   END IF;
 
   IF v_acao = 'config_salvar' THEN
@@ -852,13 +852,107 @@ BEGIN
         coalesce((p_dados->>'max_simultaneos_padrao')::integer, max_simultaneos_padrao),
       retencao_meses = coalesce((p_dados->>'retencao_meses')::integer, retencao_meses),
       exigir_2fa_admin = coalesce((p_dados->>'exigir_2fa_admin')::boolean, exigir_2fa_admin),
+      ia_contexto = CASE WHEN p_dados ? 'ia_contexto'
+                         THEN NULLIF(btrim(left(coalesce(p_dados->>'ia_contexto',''), 6000)), '')
+                         ELSE ia_contexto END,
       atualizado_em = now()
      WHERE empresa_id = p_empresa;
     INSERT INTO public.crm_atend_auditoria
       (empresa_id, usuario_id, usuario_email, acao, alvo_tipo, alvo_id, detalhe)
     VALUES (p_empresa, v_user, v_email, 'CONFIG_SALVAR', 'config', p_empresa::text,
             p_dados - 'msg_saudacao' - 'msg_menu' - 'msg_fora_horario'
-                    - 'msg_espera' - 'msg_encerramento');
+                    - 'msg_espera' - 'msg_encerramento' - 'ia_contexto');
+    RETURN jsonb_build_object('ok', true);
+  END IF;
+
+  -- =====================================================================
+  -- OS DOIS NUMEROS OFICIAIS DO WHATSAPP   (edital 1)
+  -- =====================================================================
+  IF v_acao = 'canal_listar' THEN
+    RETURN jsonb_build_object('ok', true, 'canais', coalesce((
+      SELECT jsonb_agg(jsonb_build_object(
+               'slot', c.slot,
+               'phone_number_id', c.phone_number_id,
+               'numero', c.numero,
+               'nome', c.nome,
+               'setor_padrao_id', c.setor_padrao_id,
+               'setor_padrao', (SELECT s.nome FROM public.crm_atend_setores s
+                                 WHERE s.id = c.setor_padrao_id),
+               'ativo', c.ativo,
+               'atualizado_em', c.atualizado_em) ORDER BY c.slot)
+        FROM public.crm_atend_canais c
+       WHERE c.empresa_id = p_empresa), '[]'::jsonb));
+  END IF;
+
+  IF v_acao = 'canal_salvar' THEN
+    IF NOT v_admin THEN
+      RETURN jsonb_build_object('ok', false, 'erro', 'SO_ADMINISTRADOR');
+    END IF;
+    IF NOT coalesce((p_dados->>'slot') ~ '^[12]$', false) THEN
+      RETURN jsonb_build_object('ok', false, 'erro', 'SLOT_INVALIDO');
+    END IF;
+    IF NOT coalesce(btrim(coalesce(p_dados->>'phone_number_id','')) ~ '^[0-9]{5,30}$', false) THEN
+      RETURN jsonb_build_object('ok', false, 'erro', 'IDENTIFICADOR_INVALIDO');
+    END IF;
+    v_alvo := CASE WHEN (p_dados->>'setor_padrao_id') ~* '^[0-9a-f-]{36}$'
+                   THEN (p_dados->>'setor_padrao_id')::uuid END;
+    IF v_alvo IS NOT NULL AND NOT EXISTS (
+         SELECT 1 FROM public.crm_atend_setores s
+          WHERE s.id = v_alvo AND s.empresa_id = p_empresa) THEN
+      RETURN jsonb_build_object('ok', false, 'erro', 'SETOR_NAO_ENCONTRADO');
+    END IF;
+    IF EXISTS (SELECT 1 FROM public.crm_atend_canais c
+                WHERE c.phone_number_id = btrim(p_dados->>'phone_number_id')
+                  AND (c.empresa_id <> p_empresa
+                       OR c.slot <> (p_dados->>'slot')::smallint)) THEN
+      RETURN jsonb_build_object('ok', false, 'erro', 'NUMERO_JA_ESTA_EM_OUTRO_LUGAR');
+    END IF;
+    INSERT INTO public.crm_atend_canais
+      (empresa_id, slot, phone_number_id, numero, nome, setor_padrao_id, ativo)
+    VALUES (p_empresa, (p_dados->>'slot')::smallint,
+            btrim(p_dados->>'phone_number_id'),
+            NULLIF(btrim(coalesce(p_dados->>'numero','')), ''),
+            NULLIF(btrim(coalesce(p_dados->>'nome','')), ''),
+            v_alvo,
+            coalesce((p_dados->>'ativo') <> 'false', true))
+    ON CONFLICT (empresa_id, slot) DO UPDATE SET
+      phone_number_id = EXCLUDED.phone_number_id,
+      numero = coalesce(EXCLUDED.numero, public.crm_atend_canais.numero),
+      nome = coalesce(EXCLUDED.nome, public.crm_atend_canais.nome),
+      setor_padrao_id = EXCLUDED.setor_padrao_id,
+      ativo = EXCLUDED.ativo,
+      atualizado_em = now();
+    INSERT INTO public.crm_atend_auditoria
+      (empresa_id, usuario_id, usuario_email, acao, alvo_tipo, alvo_id, detalhe)
+    VALUES (p_empresa, v_user, v_email, 'CANAL_SALVAR', 'canal',
+            p_dados->>'slot', p_dados);
+    RETURN jsonb_build_object('ok', true);
+  END IF;
+
+  IF v_acao = 'canal_remover' THEN
+    IF NOT v_admin THEN
+      RETURN jsonb_build_object('ok', false, 'erro', 'SO_ADMINISTRADOR');
+    END IF;
+    IF NOT coalesce((p_dados->>'slot') ~ '^[12]$', false) THEN
+      RETURN jsonb_build_object('ok', false, 'erro', 'SLOT_INVALIDO');
+    END IF;
+    SELECT count(*) INTO v_n FROM public.crm_atend_tickets t
+     WHERE t.empresa_id = p_empresa
+       AND t.canal_slot = (p_dados->>'slot')::smallint
+       AND t.status <> 'ENCERRADO';
+    IF v_n > 0 THEN
+      RETURN jsonb_build_object('ok', false, 'erro', 'CANAL_COM_ATENDIMENTO',
+        'mensagem', 'Esse numero ainda tem atendimento aberto.', 'abertos', v_n);
+    END IF;
+    DELETE FROM public.crm_atend_canais
+     WHERE empresa_id = p_empresa AND slot = (p_dados->>'slot')::smallint;
+    IF NOT FOUND THEN
+      RETURN jsonb_build_object('ok', false, 'erro', 'NUMERO_NAO_ENCONTRADO');
+    END IF;
+    INSERT INTO public.crm_atend_auditoria
+      (empresa_id, usuario_id, usuario_email, acao, alvo_tipo, alvo_id, detalhe)
+    VALUES (p_empresa, v_user, v_email, 'CANAL_REMOVER', 'canal',
+            p_dados->>'slot', p_dados);
     RETURN jsonb_build_object('ok', true);
   END IF;
 
