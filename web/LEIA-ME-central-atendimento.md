@@ -120,8 +120,12 @@ não atrapalham nada e não são lidas por nenhuma tela antiga.
   foi conferida do mesmo jeito: os dois lugares aparecem, o identificador sem
   pé nem cabeça é recusado antes de sair do navegador e o que vai para o banco
   ao salvar é exatamente o que foi digitado.
+- Ensaio da busca por período, no navegador: 8 de 8, sem erro de página. O
+  período de trás para frente nem sai do navegador, e o que vai para o banco é
+  `de` e `ate` no formato que a função espera.
 - O arquivo da tela que está no ar é byte a byte igual ao deste repositório
-  (sha256 `fcb79ac8bc92f3039d3540c88b52063a03ecb1490c69a53362af4c9219ef4802`).
+  (sha256 `113d0729097be886b8422774b46fdce435f5bd83d75d52342bb680d75d1f58e0`,
+  77.224 bytes).
 - Ensaio da fase 5, em produção: 22 de 22 (execução n8n 759507), cobrindo o
   arquivo que abre e diz o formato, as 19 tabelas da Central inteiras dentro
   dele, a mensagem sigilosa e o atendimento sigiloso guardados, o nome e o tipo

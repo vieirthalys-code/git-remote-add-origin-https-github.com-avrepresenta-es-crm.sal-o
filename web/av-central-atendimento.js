@@ -656,7 +656,7 @@ function (e) { aviso(e.message); });
 }
 
 /* ---------------------------------------------------------------- buscar */
-var BUSCA = { busca: '', status: '', setor_id: '', pagina: 1 };
+var BUSCA = { busca: '', status: '', setor_id: '', de: '', ate: '', pagina: 1 };
 function pintarBuscar() {
 var c = corpo();
 c.innerHTML = '<div class="av-ct-filtro av-ct-naoimprime">'
@@ -670,16 +670,23 @@ return '<option value="' + o[0] + '"' + (BUSCA.status === o[0] ? ' selected' : '
 + (E.setores || []).map(function (s) {
 return '<option value="' + esc(s.id) + '"' + (BUSCA.setor_id === String(s.id) ? ' selected' : '') + '>' + esc(s.nome) + '</option>';
 }).join('') + '</select></label>'
++ '<label>De<input id="bd" type="date" value="' + esc(BUSCA.de) + '"></label>'
++ '<label>Até<input id="ba" type="date" value="' + esc(BUSCA.ate) + '"></label>'
 + '<button type="button" id="bgo">Buscar</button></div>'
 + '<div id="av-ct-achados"></div>';
 function buscar() {
 BUSCA.busca = String((document.getElementById('bq') || {}).value || '').trim();
 BUSCA.status = String((document.getElementById('bs') || {}).value || '');
 BUSCA.setor_id = String((document.getElementById('bt') || {}).value || '');
+BUSCA.de = String((document.getElementById('bd') || {}).value || '');
+BUSCA.ate = String((document.getElementById('ba') || {}).value || '');
+if (BUSCA.de && BUSCA.ate && BUSCA.de > BUSCA.ate) return aviso('A data inicial está depois da data final.');
 var d = { pagina: 1, limite: 100 };
 if (BUSCA.busca) d.busca = BUSCA.busca;
 if (BUSCA.status) d.status = BUSCA.status;
 if (BUSCA.setor_id) d.setor_id = BUSCA.setor_id;
+if (BUSCA.de) d.de = BUSCA.de;
+if (BUSCA.ate) d.ate = BUSCA.ate;
 op('tickets', d).then(function (r) {
 if (!deuCerto(r)) return;
 E.achados = r.itens || [];
