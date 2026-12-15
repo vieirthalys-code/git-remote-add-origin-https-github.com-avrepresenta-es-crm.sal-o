@@ -175,9 +175,14 @@ Duas coisas, e as duas com resposta:
 1. **Os dois números oficiais ainda não estão ativos na Meta** — depende do
    pagamento da conta. O sistema inteiro já está pronto para eles: é cadastrar
    o identificador na tela Números oficiais e apontar o webhook.
-2. **A assinatura `X-Hub-Signature-256` da Meta ainda não é conferida.** Hoje
-   o que protege é o endereço sorteado do webhook, impossível de adivinhar,
-   mais a lista dos números aceitos: mensagem de identificador que não está
-   cadastrado é recusada. Conferir a assinatura precisa ser feito no worker da
-   Cloudflare, porque o n8n não deixa um nó de código usar criptografia nem
-   ler variável de ambiente.
+2. **A chave do aplicativo da Meta ainda precisa ser guardada no painel da
+   Cloudflare.** A conferência da assinatura `X-Hub-Signature-256` já está
+   feita e testada: chamada com assinatura trocada, com o corpo mexido depois
+   de assinado ou sem assinatura nenhuma é recusada e não chega no banco. Falta
+   só guardar a chave, o que é de propósito uma coisa que só a Câmara ou a AV
+   fazem pelo painel — ela não fica escrita em arquivo nenhum do sistema.
+
+Se perguntarem como a assinatura é conferida, a resposta curta: a Meta assina
+cada chamada; o sistema refaz a conta com a chave do aplicativo e compara antes
+de deixar o recado entrar. Enquanto a chave não estiver guardada, a porta fica
+fechada em vez de aberta — recusa tudo, em vez de deixar passar sem conferir.

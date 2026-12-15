@@ -67,6 +67,28 @@ caminho sorteado e impossível de adivinhar. Dois fluxos cuidam disso:
 Só número cadastrado em **Números oficiais** é aceito: mensagem de um
 identificador desconhecido é recusada.
 
+**Assinatura da Meta** — a Meta assina cada chamada com o cabeçalho
+`X-Hub-Signature-256`. Quem confere é o worker Cloudflare `av-agenda-tema`, na
+rota `/api/whatsapp-meta`: ele refaz a conta com a chave do aplicativo, compara
+em tempo constante e só então repassa o recado ao n8n, byte por byte igual ao
+que chegou. Assinatura trocada, corpo mexido depois de assinado ou chamada sem
+assinatura nenhuma param ali e nunca chegam no banco. O GET que a Meta usa para
+conferir o endereço é repassado direto, porque nesse não vem assinatura.
+
+A chave do aplicativo fica guardada no painel da Cloudflare, como segredo do
+worker, com o nome `META_APP_SECRET`. Ela não está neste repositório, não passa
+pelo n8n e não aparece em registro nenhum. Enquanto ela não estiver guardada, a
+rota recusa tudo e avisa `CHAVE_DA_META_NAO_CONFIGURADA` — de propósito: é o
+estado seguro, e não deixa passar recado não conferido.
+
+Não dava para fazer isso no n8n: o nó de código de lá está com criptografia
+desligada (`Module 'crypto' is disallowed`) e sem acesso a variável de
+ambiente. Foi medido, não suposto.
+
+O endereço antigo do n8n continua funcionando como estava. Quem escolhe qual
+dos dois a Meta vai chamar é quem configura o webhook; para conferir a
+assinatura, tem que ser o endereço do site.
+
 **Caminho até o banco** — o navegador chama `POST /api/atendimento` no próprio
 site. Quem responde é o worker Cloudflare `av-agenda-tema`, que confere o
 formato do pedido e repassa para o fluxo n8n
@@ -85,6 +107,15 @@ chama a função no banco. Quem autoriza é a sessão do CRM, a mesma de
    direto para a origem. Essa rota antiga não foi tocada.
 3. n8n: o fluxo `tSLy1vPUSyxjK11s`, ativo, mais os dois fluxos do WhatsApp
    oficial, `vPCrDtoTrm6LLyeR` e `OjO301nw252LpmAt`, também ativos.
+3b. Worker `av-agenda-tema`: a rota `/api/whatsapp-meta`, que confere a
+   assinatura da Meta, mais a rota Cloudflare
+   `crmvendas.avtecnologias.com.br/api/whatsapp-meta*` apontando para ele.
+   Foi preciso pelo mesmo motivo da rota `/api/atendimento*`: a rota antiga
+   `/api/*` manda tudo direto para a origem. A antiga não foi tocada.
+   **Atenção para quem for publicar o worker de novo:** segredo não volta da
+   API com valor nenhum, então ao republicar é preciso mandar o binding como
+   `{"type":"inherit","name":"META_APP_SECRET"}`. Mandar `secret_text` sem
+   texto apaga a chave.
 4. n8n: o fluxo `AV Central de Atendimento - BACKUP DIARIO DO BANCO
    (GOOGLE DRIVE)` (id `RudwS3RpwhNNy9un`), ativo, todo dia às 03:50 de
    Brasília. É o mesmo desenho do backup do CRM Jurídico, que já roda: monta o
@@ -146,7 +177,10 @@ não atrapalham nada e não são lidas por nenhuma tela antiga.
   (erro 141006). O sistema inteiro já está pronto para eles: é só cadastrar o
   identificador de cada número na tela "Números oficiais" e apontar o webhook
   da Meta para o endereço do fluxo de entrada.
-- A assinatura `X-Hub-Signature-256` da Meta ainda não é conferida. Hoje o que
-  protege é o endereço sorteado do webhook mais a lista dos números aceitos:
-  mensagem de identificador que não está cadastrado é recusada. Conferir a
-  assinatura depende de guardar a chave do aplicativo da Meta no n8n.
+- Guardar a chave do aplicativo da Meta no painel da Cloudflare, no worker
+  `av-agenda-tema`, com o nome `META_APP_SECRET`. Sem ela, a rota que confere a
+  assinatura recusa tudo. Só pelo painel: essa chave não entra aqui nem no
+  repositório.
+- Apontar o webhook da Meta para
+  `https://crmvendas.avtecnologias.com.br/api/whatsapp-meta` em vez do endereço
+  do n8n, para que a assinatura seja conferida.
