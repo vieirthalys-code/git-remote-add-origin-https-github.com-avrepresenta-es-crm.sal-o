@@ -1,0 +1,41 @@
+/* AV AJUSTE DE PROPORCAO - 2026-12-15
+   Camada so de apresentacao, injetada no fim do body pelo worker av-agenda-tema.
+   Nao muda dado, requisicao, login nem regra. Para desfazer, basta tirar
+   este bloco do worker e tudo volta ao que era. */
+
+/* 1. Titulo da pagina.
+   Como estava: tamanho ate 46px com altura de linha 1.08. A caixa da linha
+   ficava 8px menor que as proprias letras, entao o rabo do "p", do "g" e do
+   "c" cedilha saia para fora e encostava no subtitulo logo abaixo. */
+html body[data-page]:not(#av):not(#avf):not(#avj) :is(h1,.crm-page-primary-title){
+  font-size:clamp(28px,2.1vw,34px)!important;
+  line-height:1.25!important;
+  padding-bottom:1px!important;
+}
+
+/* 2. Cabecalho de tabela.
+   Como estava: maiusculo, com .07em de espaco entre letras, 16px de folga de
+   cada lado e proibido de quebrar linha. Em tela de 1366px ou menos o texto
+   saia para fora da celula (ate 22px em "EM ESTOQUE"). */
+html body[data-page]:not(#av):not(#avf):not(#avj) :is(main,.content) table thead th{
+  white-space:normal!important;
+  overflow-wrap:anywhere;
+}
+@media (max-width:1440px){
+  html body[data-page]:not(#av):not(#avf):not(#avj) :is(main,.content) table thead th{
+    padding:12px 11px!important;
+    letter-spacing:.03em!important;
+  }
+  html body[data-page]:not(#av):not(#avf):not(#avj) :is(main,.content) table tbody td{
+    padding-left:11px!important;
+    padding-right:11px!important;
+  }
+}
+
+/* 3. A faixa laranja atras do filtro de mes.
+   O tema tem uma regra [class*="-bar"] que pinta de laranja qualquer classe
+   com "-bar" no nome, e acabava pegando barra de filtro, que nao e grafico. */
+html body[data-page] :is(.av-dsp-filtro,.av-dsp-barra){
+  background:transparent!important;
+  border-color:transparent!important;
+}
