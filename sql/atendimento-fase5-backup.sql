@@ -79,9 +79,14 @@ BEGIN
       FROM pg_attribute a
       JOIN pg_type t ON t.oid = a.atttypid
       JOIN pg_namespace tn ON tn.oid = t.typnamespace
-     WHERE a.attrelid = r.oid AND a.attnum > 0 AND NOT a.attisdropped;
+     WHERE a.attrelid = r.oid AND a.attnum > 0 AND NOT a.attisdropped
+       AND a.attname <> 'conteudo';
 
-    EXECUTE format('SELECT count(*), coalesce(jsonb_agg(to_jsonb(x) ORDER BY md5(to_jsonb(x)::text)), ''[]''::jsonb) FROM public.%I x', r.relname)
+    -- O conteudo dos arquivos nao entra no backup diario: encheria o Drive a
+    -- toa. Vai a ficha de cada um (nome, tipo, tamanho e impressao digital),
+    -- que e o bastante para saber o que falta. Os bytes saem na exportacao
+    -- completa, em crm_atend_arquivos_exportar().
+    EXECUTE format('SELECT count(*), coalesce(jsonb_agg((to_jsonb(x) - ''conteudo'') ORDER BY md5((to_jsonb(x) - ''conteudo'')::text)), ''[]''::jsonb) FROM public.%I x', r.relname)
        INTO v_n, v_dados;
 
     v_tabs := v_tabs || jsonb_build_array(jsonb_build_object(
@@ -151,3 +156,128 @@ AS $fn$
 $fn$;
 
 REVOKE ALL ON FUNCTION public.crm_atend_backup_situacao() FROM PUBLIC;
+
+-- ----------------------------------------------------------------
+-- 4. VOLTAR O BACKUP
+--
+--    Backup que ninguem sabe se volta nao e backup. Esta funcao pega o
+--    arquivo gerado por crm_atend_backup_exportar() e remonta a Central
+--    inteira a partir dele.
+--
+--    E destrutivo: apaga o que esta la antes de por o que estava no backup.
+--    Por isso so anda com a frase de confirmacao exata, e por isso ela nao
+--    fica no caminho de ninguem - nem o site nem o robo alcancam esta
+--    funcao, igual ao resto da fase 5.
+-- ----------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.crm_atend_backup_restaurar(p_dados jsonb)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO 'public', 'pg_temp'
+AS $fn$
+DECLARE
+  FRASE constant text := 'APAGAR E VOLTAR O BACKUP';
+  v_tabs   jsonb;
+  v_t      jsonb;
+  v_nome   text;
+  v_lista  text := '';
+  v_falta  text[] := '{}';
+  v_feito  text[] := '{}';
+  v_passo  integer := 0;
+  v_andou  boolean;
+  v_n      integer;
+  v_total  bigint := 0;
+  v_relato jsonb := '[]'::jsonb;
+  v_sem    bigint := 0;
+BEGIN
+  IF coalesce(p_dados->>'confirmo','') <> FRASE THEN
+    RETURN jsonb_build_object('ok', false, 'erro', 'FALTA_CONFIRMAR',
+      'explicacao', 'Isto apaga o que esta no banco e poe no lugar o que estava '
+                 || 'no backup. Para seguir, mande confirmo com a frase exata.',
+      'frase', FRASE);
+  END IF;
+
+  IF jsonb_typeof(p_dados->'tabelas') <> 'array' THEN
+    RETURN jsonb_build_object('ok', false, 'erro', 'BACKUP_INVALIDO',
+      'explicacao', 'Nao achei a lista de tabelas dentro do arquivo.');
+  END IF;
+  v_tabs := p_dados->'tabelas';
+
+  -- 1. confere que toda tabela do arquivo existe aqui, antes de apagar nada
+  FOR v_t IN SELECT * FROM jsonb_array_elements(v_tabs) LOOP
+    v_nome := v_t->>'tabela';
+    IF v_nome IS NULL OR v_nome !~ '^crm_atend_[a-z0-9_]+$' THEN
+      RETURN jsonb_build_object('ok', false, 'erro', 'TABELA_ESTRANHA', 'tabela', v_nome);
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_class c
+                    WHERE c.relnamespace = 'public'::regnamespace
+                      AND c.relkind IN ('r','p') AND c.relname = v_nome) THEN
+      RETURN jsonb_build_object('ok', false, 'erro', 'TABELA_NAO_EXISTE', 'tabela', v_nome);
+    END IF;
+    v_falta := v_falta || v_nome;
+    v_lista := v_lista || CASE WHEN v_lista = '' THEN '' ELSE ', ' END
+                       || format('public.%I', v_nome);
+  END LOOP;
+
+  IF v_lista = '' THEN
+    RETURN jsonb_build_object('ok', false, 'erro', 'BACKUP_VAZIO');
+  END IF;
+
+  -- 2. esvazia tudo de uma vez so: numa tacada o parentesco entre as tabelas
+  --    nao atrapalha
+  EXECUTE 'TRUNCATE ' || v_lista || ' CASCADE';
+
+  -- 3. poe os dados de volta. Tabela que depende de outra reclama enquanto a
+  --    outra nao entrou, entao a gente da quantas voltas forem precisas; cada
+  --    tentativa tem seu ponto de retorno, nada fica pela metade.
+  WHILE array_length(v_falta, 1) IS NOT NULL AND v_passo < 40 LOOP
+    v_passo := v_passo + 1;
+    v_andou := false;
+
+    FOREACH v_nome IN ARRAY v_falta LOOP
+      SELECT x INTO v_t FROM jsonb_array_elements(v_tabs) x
+       WHERE x->>'tabela' = v_nome LIMIT 1;
+      BEGIN
+        EXECUTE format(
+          'INSERT INTO public.%I SELECT * FROM jsonb_populate_recordset(NULL::public.%I, $1)',
+          v_nome, v_nome) USING coalesce(v_t->'dados', '[]'::jsonb);
+        GET DIAGNOSTICS v_n = ROW_COUNT;
+        v_feito := v_feito || v_nome;
+        v_total := v_total + v_n;
+        v_relato := v_relato || jsonb_build_array(jsonb_build_object(
+                      'tabela', v_nome, 'linhas', v_n,
+                      'linhas_no_arquivo', coalesce((v_t->>'linhas')::bigint, 0)));
+        v_andou := true;
+      EXCEPTION WHEN foreign_key_violation THEN
+        NULL;  -- a tabela de quem ela depende ainda nao entrou; fica para a proxima volta
+      END;
+    END LOOP;
+
+    SELECT coalesce(array_agg(n), '{}') INTO v_falta
+      FROM unnest(v_falta) n WHERE NOT (n = ANY (v_feito));
+    v_falta := NULLIF(v_falta, '{}');
+
+    EXIT WHEN NOT v_andou;
+  END LOOP;
+
+  IF array_length(v_falta, 1) IS NOT NULL THEN
+    RAISE EXCEPTION 'NAO_CONSEGUI_VOLTAR: ficaram de fora %', array_to_string(v_falta, ', ');
+  END IF;
+
+  SELECT count(*) INTO v_sem FROM public.crm_atend_arquivos WHERE conteudo IS NULL;
+
+  RETURN jsonb_build_object(
+    'ok', true,
+    'tabelas', jsonb_array_length(v_tabs),
+    'linhas', v_total,
+    'voltas', v_passo,
+    'arquivos_sem_conteudo', v_sem,
+    'aviso', CASE WHEN v_sem > 0 THEN
+      'O backup diario guarda a ficha dos arquivos, nao os bytes. ' ||
+      v_sem || ' arquivo(s) voltaram sem o conteudo; os bytes vem da exportacao completa.'
+      END,
+    'detalhe', v_relato);
+END
+$fn$;
+
+REVOKE ALL ON FUNCTION public.crm_atend_backup_restaurar(jsonb) FROM PUBLIC;

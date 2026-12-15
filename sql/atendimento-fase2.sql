@@ -125,6 +125,7 @@ DECLARE
   v_pagina integer := 1; v_limite integer := 50; v_de date; v_ate date;
   v_busca text; v_cfg public.crm_atend_config%ROWTYPE;
   v_destino uuid; v_sig boolean;
+  v_bin bytea; v_mime text; v_nome text; v_arq uuid;
 BEGIN
   IF jsonb_typeof(coalesce(p_dados, '{}'::jsonb)) IS DISTINCT FROM 'object' THEN
     RETURN jsonb_build_object('ok', false, 'erro', 'DADOS_INVALIDOS');
@@ -251,6 +252,10 @@ BEGIN
              OR t.setor_id = (p_dados->>'setor_id')::uuid)
         AND (NOT coalesce((p_dados->>'atendente_id') ~* '^[0-9a-f-]{36}$', false)
              OR t.atendente_id = (p_dados->>'atendente_id')::uuid)
+        AND (NOT coalesce((p_dados->>'etiqueta_id') ~* '^[0-9a-f-]{36}$', false)
+             OR EXISTS (SELECT 1 FROM public.crm_atend_ticket_etiquetas te2
+                         WHERE te2.ticket_id = t.id
+                           AND te2.etiqueta_id = (p_dados->>'etiqueta_id')::uuid))
         AND (v_de IS NULL OR t.aberto_em >= v_de)
         AND (v_ate IS NULL OR t.aberto_em < v_ate + 1)
         AND (v_busca IS NULL
@@ -282,7 +287,10 @@ BEGIN
       'mensagens', (SELECT coalesce(jsonb_agg(jsonb_build_object(
             'id', m.id, 'direcao', m.direcao, 'tipo', m.tipo, 'texto', m.texto,
             'midia_url', m.midia_url, 'midia_nome', m.midia_nome, 'midia_mime', m.midia_mime,
-            'entrega', m.entrega, 'por_ia', m.por_ia, 'autor_id', m.autor_id,
+            'midia_bytes', m.midia_bytes, 'modelo_nome', m.modelo_nome,
+            'arquivo_id', (SELECT a.id FROM public.crm_atend_arquivos a
+                            WHERE a.mensagem_id = m.id ORDER BY a.criado_em LIMIT 1),
+            'entrega', m.entrega, 'erro', m.erro, 'por_ia', m.por_ia, 'autor_id', m.autor_id,
             'criado_em', m.criado_em) ORDER BY m.criado_em), '[]'::jsonb)
           FROM public.crm_atend_mensagens m WHERE m.ticket_id = v_tk.id),
       'notas', (SELECT coalesce(jsonb_agg(jsonb_build_object(
@@ -331,6 +339,57 @@ BEGIN
           ORDER BY e.nome), '[]'::jsonb)
       FROM public.crm_atend_etiquetas e
       WHERE e.empresa_id = p_empresa AND e.ativo IS TRUE));
+
+  -- modelos de mensagem ja aprovados pela Meta
+  ELSIF p_acao = 'modelos' THEN
+    RETURN jsonb_build_object('ok', true, 'itens', coalesce((
+      SELECT jsonb_agg(jsonb_build_object(
+               'nome', m.nome, 'idioma', m.idioma, 'categoria', m.categoria,
+               'situacao', m.situacao, 'corpo', m.corpo,
+               'cabecalho', m.cabecalho, 'rodape', m.rodape,
+               'variaveis', m.variaveis, 'visto_em', m.visto_em)
+             ORDER BY m.nome)
+        FROM public.crm_atend_modelos m
+       WHERE m.empresa_id = p_empresa
+         AND (coalesce(p_dados->>'todos','') = 'true' OR m.situacao = 'APROVADO')
+    ), '[]'::jsonb));
+
+  -- baixar um arquivo que entrou ou saiu na conversa
+  ELSIF p_acao = 'arquivo' THEN
+    IF NOT coalesce((p_dados->>'arquivo_id') ~* '^[0-9a-f-]{36}$', false) THEN
+      RETURN jsonb_build_object('ok', false, 'erro', 'ARQUIVO_NAO_INFORMADO');
+    END IF;
+    SELECT t.* INTO v_tk
+      FROM public.crm_atend_arquivos a
+      JOIN public.crm_atend_tickets t ON t.id = a.ticket_id
+     WHERE a.empresa_id = p_empresa AND a.id = (p_dados->>'arquivo_id')::uuid;
+    IF v_tk.id IS NULL THEN
+      RETURN jsonb_build_object('ok', false, 'erro', 'ARQUIVO_NAO_ENCONTRADO');
+    END IF;
+    IF NOT coalesce(
+         (v_tk.sigiloso IS NOT TRUE AND v_manda)
+      OR (v_tk.atendente_id IS NOT NULL AND v_tk.atendente_id = v_user)
+      OR EXISTS (SELECT 1 FROM public.crm_atend_equipe_setores es
+                  WHERE es.empresa_id = p_empresa AND es.usuario_id = v_user
+                    AND es.setor_id = v_tk.setor_id)
+    , false) THEN
+      RETURN jsonb_build_object('ok', false, 'erro', 'SEM_ACESSO_AO_SETOR');
+    END IF;
+    SELECT jsonb_build_object('ok', true, 'arquivo_id', a.id, 'nome', a.nome,
+             'mime', a.mime, 'bytes', a.bytes, 'sha256', a.sha256,
+             'criado_em', a.criado_em,
+             'conteudo_b64', encode(a.conteudo, 'base64'))
+      INTO v_dados
+      FROM public.crm_atend_arquivos a
+     WHERE a.empresa_id = p_empresa AND a.id = (p_dados->>'arquivo_id')::uuid;
+    INSERT INTO public.crm_atend_auditoria
+      (empresa_id, usuario_id, usuario_email, acao, alvo_tipo, alvo_id, detalhe)
+    VALUES (p_empresa, v_user, v_email, 'ARQUIVO_BAIXADO', 'arquivo',
+            p_dados->>'arquivo_id',
+            jsonb_build_object('nome', v_dados->>'nome',
+                               'bytes', v_dados->'bytes',
+                               'protocolo', v_tk.protocolo));
+    RETURN v_dados;
 
   ELSIF p_acao = 'relatorio' THEN
     RETURN jsonb_build_object('ok', true,
@@ -455,26 +514,87 @@ BEGIN
       RETURN jsonb_build_object('ok', false, 'erro', 'ATENDIMENTO_ENCERRADO');
     END IF;
     v_txt := btrim(coalesce(p_dados->>'texto', ''));
-    IF v_txt = '' AND coalesce(p_dados->>'midia_url','') = '' THEN
+    v_bin := NULL; v_arq := NULL;
+
+    -- anexo vindo da tela, em base64
+    IF coalesce(p_dados->>'arquivo_b64','') <> '' THEN
+      IF (p_dados->>'arquivo_b64') !~ '^[A-Za-z0-9+/=[:space:]]+$' THEN
+        RETURN jsonb_build_object('ok', false, 'erro', 'ARQUIVO_INVALIDO');
+      END IF;
+      BEGIN
+        v_bin := decode(regexp_replace(p_dados->>'arquivo_b64', '[[:space:]]', '', 'g'), 'base64');
+      EXCEPTION WHEN others THEN
+        RETURN jsonb_build_object('ok', false, 'erro', 'ARQUIVO_INVALIDO');
+      END;
+      IF v_bin IS NULL OR length(v_bin) = 0 THEN
+        RETURN jsonb_build_object('ok', false, 'erro', 'ARQUIVO_VAZIO');
+      END IF;
+      IF length(v_bin) > 26214400 THEN
+        RETURN jsonb_build_object('ok', false, 'erro', 'ARQUIVO_GRANDE_DEMAIS');
+      END IF;
+      v_nome := left(btrim(coalesce(NULLIF(p_dados->>'arquivo_nome',''), 'arquivo')), 180);
+      v_mime := left(btrim(coalesce(NULLIF(p_dados->>'arquivo_mime',''),
+                                    'application/octet-stream')), 120);
+    END IF;
+
+    -- resposta por modelo aprovado: so passa se a Meta aprovou e se o
+    -- atendente preencheu todas as lacunas
+    IF coalesce(p_dados->>'modelo_nome','') <> '' THEN
+      v_dados := public.crm_atend_modelo_montar(jsonb_build_object(
+                   'empresa_id', p_empresa,
+                   'nome', p_dados->>'modelo_nome',
+                   'idioma', p_dados->>'modelo_idioma',
+                   'valores', coalesce(p_dados->'modelo_valores', '[]'::jsonb)));
+      IF coalesce((v_dados->>'ok')::boolean, false) IS NOT TRUE THEN
+        RETURN v_dados;
+      END IF;
+      v_txt := v_dados->>'texto';
+    END IF;
+
+    IF v_txt = '' AND v_bin IS NULL AND coalesce(p_dados->>'midia_url','') = ''
+       AND coalesce(p_dados->>'modelo_nome','') = '' THEN
       RETURN jsonb_build_object('ok', false, 'erro', 'MENSAGEM_VAZIA');
     END IF;
+
     INSERT INTO public.crm_atend_mensagens
       (empresa_id, ticket_id, direcao, tipo, texto, midia_url, midia_nome, midia_mime,
-       modelo_nome, autor_id, por_ia)
+       midia_bytes, modelo_nome, modelo_dados, autor_id, por_ia)
     VALUES (p_empresa, v_tk.id, 'SAIDA',
-       CASE WHEN upper(coalesce(p_dados->>'tipo','')) IN
+       CASE WHEN v_bin IS NOT NULL THEN
+                 CASE WHEN v_mime LIKE 'image/%' THEN 'IMAGEM'
+                      WHEN v_mime LIKE 'video/%' THEN 'VIDEO'
+                      WHEN v_mime LIKE 'audio/%' THEN 'AUDIO'
+                      ELSE 'DOCUMENTO' END
+            WHEN coalesce(p_dados->>'modelo_nome','') <> '' THEN 'MODELO'
+            WHEN upper(coalesce(p_dados->>'tipo','')) IN
                  ('TEXTO','IMAGEM','VIDEO','AUDIO','DOCUMENTO','MODELO','SISTEMA')
             THEN upper(p_dados->>'tipo') ELSE 'TEXTO' END,
        NULLIF(v_txt,''), NULLIF(p_dados->>'midia_url',''),
-       NULLIF(p_dados->>'midia_nome',''), NULLIF(p_dados->>'midia_mime',''),
-       NULLIF(p_dados->>'modelo_nome',''), v_user,
-       coalesce((p_dados->>'por_ia') = 'true', false))
+       coalesce(v_nome, NULLIF(p_dados->>'midia_nome','')),
+       coalesce(v_mime, NULLIF(p_dados->>'midia_mime','')),
+       CASE WHEN v_bin IS NOT NULL THEN length(v_bin)::bigint END,
+       NULLIF(p_dados->>'modelo_nome',''),
+       CASE WHEN coalesce(p_dados->>'modelo_nome','') <> ''
+            THEN jsonb_build_object(
+                   'idioma', v_dados->>'idioma',
+                   'componentes', v_dados->'componentes') END,
+       v_user, coalesce((p_dados->>'por_ia') = 'true', false))
     RETURNING id INTO v_id;
+
+    IF v_bin IS NOT NULL THEN
+      INSERT INTO public.crm_atend_arquivos
+        (empresa_id, ticket_id, mensagem_id, nome, mime, bytes, sha256, conteudo, origem)
+      VALUES (p_empresa, v_tk.id, v_id, v_nome, v_mime, length(v_bin),
+              encode(sha256(v_bin), 'hex'), v_bin, 'SAIDA')
+      RETURNING id INTO v_arq;
+      UPDATE public.crm_atend_mensagens SET midia_url = v_arq::text WHERE id = v_id;
+    END IF;
+
     UPDATE public.crm_atend_tickets
        SET ultima_atividade_em = now(),
            primeira_resposta_em = coalesce(primeira_resposta_em, now())
      WHERE id = v_tk.id;
-    RETURN jsonb_build_object('ok', true, 'mensagem_id', v_id);
+    RETURN jsonb_build_object('ok', true, 'mensagem_id', v_id, 'arquivo_id', v_arq);
 
   ELSIF p_acao = 'assumir' THEN
     IF v_tk.status = 'ENCERRADO' THEN

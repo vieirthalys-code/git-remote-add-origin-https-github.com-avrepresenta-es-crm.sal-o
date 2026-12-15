@@ -111,6 +111,7 @@ DECLARE
   v_tem_menu boolean; v_casou boolean := false; v_quieto boolean;
   v_menu jsonb; v_hist jsonb; v_fala jsonb; v_lista jsonb;
   v_limite integer := 20; v_n integer;
+  v_arq uuid; v_nome text; v_mime text;
   SAUDACAO constant text := 'Oi! Tudo bem? Ja vou te ajudar.';
   MENU     constant text := 'Me diz com qual assunto voce precisa de ajuda:';
   FECHADO  constant text := 'Agora estamos fora do horario de atendimento. '
@@ -358,21 +359,51 @@ BEGIN
       RETURN jsonb_build_object('ok', false, 'erro', 'ATENDIMENTO_ENCERRADO');
     END IF;
     v_txt := btrim(coalesce(p_dados->>'texto', ''));
-    IF v_txt = '' THEN
+
+    -- pode ir junto um arquivo que ja esta guardado aqui (foto do catalogo,
+    -- por exemplo). Nunca um arquivo de outra empresa.
+    v_arq := NULL;
+    IF coalesce(p_dados->>'arquivo_id','') <> '' THEN
+      IF NOT coalesce((p_dados->>'arquivo_id') ~* '^[0-9a-f-]{36}$', false) THEN
+        RETURN jsonb_build_object('ok', false, 'erro', 'ARQUIVO_INVALIDO');
+      END IF;
+      SELECT a.id, a.nome, a.mime INTO v_arq, v_nome, v_mime
+        FROM public.crm_atend_arquivos a
+       WHERE a.id = (p_dados->>'arquivo_id')::uuid
+         AND a.empresa_id = v_tk.empresa_id;
+      IF v_arq IS NULL THEN
+        RETURN jsonb_build_object('ok', false, 'erro', 'ARQUIVO_NAO_ENCONTRADO');
+      END IF;
+    END IF;
+
+    IF v_txt = '' AND v_arq IS NULL AND coalesce(p_dados->>'modelo_nome','') = '' THEN
       RETURN jsonb_build_object('ok', false, 'erro', 'MENSAGEM_VAZIA');
     END IF;
+
     INSERT INTO public.crm_atend_mensagens
-      (empresa_id, ticket_id, direcao, tipo, texto, autor_id, por_ia)
+      (empresa_id, ticket_id, direcao, tipo, texto, midia_url, midia_nome,
+       midia_mime, modelo_nome, modelo_dados, autor_id, por_ia)
     VALUES (v_tk.empresa_id, v_tk.id, 'SAIDA',
-       CASE WHEN upper(coalesce(p_dados->>'tipo','')) IN ('TEXTO','SISTEMA')
+       CASE WHEN v_arq IS NOT NULL THEN
+                 CASE WHEN v_mime LIKE 'image/%' THEN 'IMAGEM'
+                      WHEN v_mime LIKE 'video/%' THEN 'VIDEO'
+                      WHEN v_mime LIKE 'audio/%' THEN 'AUDIO'
+                      ELSE 'DOCUMENTO' END
+            WHEN coalesce(p_dados->>'modelo_nome','') <> '' THEN 'MODELO'
+            WHEN upper(coalesce(p_dados->>'tipo','')) IN ('TEXTO','SISTEMA')
             THEN upper(p_dados->>'tipo') ELSE 'TEXTO' END,
-       v_txt, NULL, coalesce((p_dados->>'por_ia') = 'true', false))
+       NULLIF(v_txt,''),
+       CASE WHEN v_arq IS NOT NULL THEN v_arq::text END, v_nome, v_mime,
+       NULLIF(p_dados->>'modelo_nome',''),
+       CASE WHEN jsonb_typeof(p_dados->'modelo_dados') = 'object'
+            THEN p_dados->'modelo_dados' END,
+       NULL, coalesce((p_dados->>'por_ia') = 'true', false))
     RETURNING id INTO v_id;
     UPDATE public.crm_atend_tickets
        SET ultima_atividade_em = now(),
            primeira_resposta_em = coalesce(primeira_resposta_em, now())
      WHERE id = v_tk.id;
-    RETURN jsonb_build_object('ok', true, 'mensagem_id', v_id);
+    RETURN jsonb_build_object('ok', true, 'mensagem_id', v_id, 'arquivo_id', v_arq);
 
   -- --------------------------------------------------------- fila de envio
   ELSIF p_acao = 'para_enviar' THEN
@@ -410,12 +441,20 @@ BEGIN
              'tipo', x.tipo,
              'texto', x.texto,
              'midia_url', x.midia_url,
+             'midia_nome', x.midia_nome,
+             'midia_mime', x.midia_mime,
+             'modelo_nome', x.modelo_nome,
+             'modelo_dados', x.modelo_dados,
+             'arquivo_id', a.id,
+             'arquivo_bytes', a.bytes,
+             'wa_media_id', a.wa_media_id,
              'por_ia', x.por_ia) ORDER BY x.criado_em), '[]'::jsonb)
       INTO v_lista
       FROM marcadas x
       JOIN public.crm_atend_tickets t ON t.id = x.ticket_id
       JOIN public.crm_atend_canais c
-        ON c.empresa_id = t.empresa_id AND c.slot = t.canal_slot;
+        ON c.empresa_id = t.empresa_id AND c.slot = t.canal_slot
+      LEFT JOIN public.crm_atend_arquivos a ON a.mensagem_id = x.id;
     RETURN jsonb_build_object('ok', true, 'itens', v_lista);
 
   ELSIF p_acao = 'marcar' THEN
