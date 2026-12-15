@@ -454,7 +454,12 @@ BEGIN
       JOIN public.crm_atend_tickets t ON t.id = x.ticket_id
       JOIN public.crm_atend_canais c
         ON c.empresa_id = t.empresa_id AND c.slot = t.canal_slot
-      LEFT JOIN public.crm_atend_arquivos a ON a.mensagem_id = x.id;
+      -- o arquivo e achado pelo ponteiro que a mensagem guarda, nunca por quem
+      -- o recebeu primeiro: quando o atendente reenvia um arquivo que ja estava
+      -- aqui, a ficha do arquivo continua pendurada na mensagem de origem
+      LEFT JOIN public.crm_atend_arquivos a
+             ON coalesce(x.midia_url, '') ~* '^[0-9a-f-]{36}$'
+            AND a.id = (x.midia_url)::uuid;
     RETURN jsonb_build_object('ok', true, 'itens', v_lista);
 
   ELSIF p_acao = 'marcar' THEN

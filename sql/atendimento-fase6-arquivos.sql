@@ -140,8 +140,16 @@ BEGIN
     RETURN jsonb_build_object('ok', false, 'erro', 'MENSAGEM_NAO_ENCONTRADA');
   END IF;
 
-  SELECT * INTO v_arq FROM public.crm_atend_arquivos
-   WHERE mensagem_id = v_msg.id ORDER BY criado_em LIMIT 1;
+  -- pelo ponteiro que a propria mensagem guarda. Vale tanto para o arquivo que
+  -- chegou junto com ela quanto para um que o atendente reenviou de outra conversa.
+  IF coalesce(v_msg.midia_url, '') ~* '^[0-9a-f-]{36}$' THEN
+    SELECT * INTO v_arq FROM public.crm_atend_arquivos
+     WHERE id = (v_msg.midia_url)::uuid;
+  END IF;
+  IF v_arq.id IS NULL THEN
+    SELECT * INTO v_arq FROM public.crm_atend_arquivos
+     WHERE mensagem_id = v_msg.id ORDER BY criado_em LIMIT 1;
+  END IF;
 
   RETURN jsonb_build_object(
     'ok', true,
