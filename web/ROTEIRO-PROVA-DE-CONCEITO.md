@@ -28,7 +28,9 @@ saudação e menu em mensagens separadas, a escolha do menu levou ao setor, a
 IA respondeu e o recibo de leitura marcou a mensagem como lida.
 
 **Falta:** ativar os números na conta da Meta, que depende do pagamento
-(erro 141006). O resto já está pronto esperando por eles.
+(erro 141006), e atribuir a conta do WhatsApp ao usuário do sistema no
+Gerenciador de Negócios. O resto já está pronto esperando por eles. O passo a
+passo está em `web/ATIVAR-WHATSAPP-OFICIAL.md`.
 
 ## 2. Arquivos: receber e mandar foto, áudio, vídeo e documento
 

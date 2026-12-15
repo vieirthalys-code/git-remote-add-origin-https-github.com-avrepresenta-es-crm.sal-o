@@ -227,7 +227,18 @@ Nada disso está mais pendente. O que sobra não é desenvolvimento:
    esperar a aprovação dela.
 
 Os quatro são de painel, não de código, e os três primeiros só você pode
-fazer.
+fazer. O passo a passo de cada um, com onde clicar, está em
+`web/ATIVAR-WHATSAPP-OFICIAL.md`.
+
+Uma coisa a mais apareceu na conferência de hoje, e é rápida de resolver: o
+token que o CRM usa pertence ao usuário do sistema "N8N - WhatsApp AV", e
+**nenhuma conta de WhatsApp está atribuída a esse usuário** no Gerenciador de
+Negócios. Perguntei à Meta e a lista voltou vazia. Sem essa atribuição, o token
+está vivo mas não manda em número nenhum. É o passo 2 do arquivo acima.
+
+O rascunho da proposta, item a item do termo de referência, está em
+`PROPOSTA-CAPAO-BONITO.md`, com os campos de preço e de habilitação em branco
+para a AV preencher.
 
 ### Custo de desenvolvimento
 
@@ -307,11 +318,11 @@ até um dia.
 Para não ficar na minha palavra, estes são os números que dá para abrir e
 conferir:
 
-- **181 conferências no banco de produção, nenhuma falha** — execução 762297 do
-  n8n, numa transação que desfaz tudo no fim: fases 1 e 2 com 28, fase 3 com
-  40, fase 4 com 38, fase 5 com 22, fase 8 com 10 e fases 6 e 7 com 43. Dentro
-  dela estão "o backup volta num banco vazio: ok (21 tabelas)" e "depois da
-  volta cada tabela está idêntica: ok (21 de 21 conferidas)".
+- **181 conferências no banco de produção, nenhuma falha** — execuções 762297 e
+  762639 do n8n, numa transação que desfaz tudo no fim: fases 1 e 2 com 28,
+  fase 3 com 40, fase 4 com 38, fase 5 com 22, fase 8 com 10 e fases 6 e 7 com
+  43. Dentro dela estão "o backup volta num banco vazio: ok (21 tabelas)" e
+  "depois da volta cada tabela está idêntica: ok (21 de 21 conferidas)".
 - **26 conferências no caminho das mensagens, nenhuma falha** — o ensaio em
   `fluxos/ensaio/prova.js`, que abre um pacote de verdade da Meta, guarda os
   arquivos e monta o texto exato que sai para ela, inclusive a legenda da foto,
