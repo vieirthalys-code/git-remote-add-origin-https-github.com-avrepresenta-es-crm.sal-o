@@ -6,9 +6,9 @@ arquivo que já existia foi apagado ou alterado.
 
 ## Onde cada coisa mora
 
-**Banco (Postgres do Cloudfy)** — 18 tabelas novas, todas com nome começando
-em `crm_atend_`, e cinco funções. Os arquivos que criam tudo isso estão em
-`sql/`:
+**Banco (Postgres do Cloudfy)** — 19 tabelas novas, todas com nome começando
+em `crm_atend_`, e as funções que mexem nelas. Os arquivos que criam tudo isso
+estão em `sql/`:
 
 - `atendimento-fase1.sql` — as tabelas, com RLS por empresa.
 - `atendimento-fase2.sql` — `crm_atend_api`, a função de operação do dia a dia
@@ -18,8 +18,15 @@ em `crm_atend_`, e cinco funções. Os arquivos que criam tudo isso estão em
   equipe, etiquetas, respostas prontas, horário, feriados, menu do chatbot,
   configuração) com os tetos do edital, mais a verificação em duas etapas
   obrigatória para administrador.
-- `atendimento-fase2-ensaio.sql` e `atendimento-fase3-ensaio.sql` — os ensaios
-  que conferem tudo e desfazem no fim.
+- `atendimento-fase4.sql` — a porta do robô: a tabela `crm_atend_canais` (os
+  dois números oficiais), o campo "o que o robô pode dizer" na configuração e
+  `crm_atend_robo_api`, que recebe a mensagem que chega, decide o que fazer,
+  guarda a conversa, devolve as falas e controla a fila de envio. Essa função
+  **não** é liberada para o site: só o n8n, que tem a senha do banco, a
+  alcança.
+- `atendimento-fase2-ensaio.sql`, `atendimento-fase3-ensaio.sql` e
+  `atendimento-fase4-ensaio.sql` — os ensaios que conferem tudo e desfazem no
+  fim.
 
 Tetos gravados no banco, como o edital pede: 10 setores, 25 pessoas na equipe,
 3 administradores, 3 supervisores, 20 atendentes.
@@ -27,6 +34,32 @@ Tetos gravados no banco, como o edital pede: 10 setores, 25 pessoas na equipe,
 **Tela** — `web/av-central-atendimento.js`. Entra dentro de "Atendimento ao
 vivo", com um botão para voltar à visão antiga. A tela antiga continua inteira;
 ela só fica escondida enquanto a Central está aberta.
+
+Em Cadastros, duas telas cuidam do robô:
+
+- **Números oficiais** (só administrador): mostra sempre os dois lugares, mesmo
+  vazios, e em cada um o identificador da Meta, o telefone, o apelido e para
+  onde vai quem chegar por ali — um setor fixo ou o menu. Número com
+  atendimento em aberto não é apagado.
+- **Configuração**, quadro "O que o robô pode dizer": o texto que o
+  administrador escreve ali é tudo que a IA tem permissão de responder. O que
+  não estiver escrito, ela não inventa: encaminha para uma pessoa.
+
+**Caminho do WhatsApp** — a Meta chama um endereço de webhook no n8n, com
+caminho sorteado e impossível de adivinhar. Dois fluxos cuidam disso:
+
+- `AV Central de Atendimento - WhatsApp oficial (entrada)`
+  (id `vPCrDtoTrm6LLyeR`): confere o endereço com a Meta, lê a mensagem, chama
+  `crm_atend_robo_api` e, conforme a resposta, põe na fila as falas prontas
+  (saudação, menu, aviso de fora de horário) ou pergunta para a IA, com as
+  regras de como falar e com o que o administrador escreveu na tela.
+- `AV Central de Atendimento - Disparar WhatsApp oficial`
+  (id `OjO301nw252LpmAt`): tira da fila e manda pela Meta, anota quando sai,
+  quando é entregue, quando é lida e, se a Meta recusar, o motivo. Roda quando
+  a entrada chama e também de minuto em minuto, para não deixar nada parado.
+
+Só número cadastrado em **Números oficiais** é aceito: mensagem de um
+identificador desconhecido é recusada.
 
 **Caminho até o banco** — o navegador chama `POST /api/atendimento` no próprio
 site. Quem responde é o worker Cloudflare `av-agenda-tema`, que confere o
@@ -44,7 +77,8 @@ chama a função no banco. Quem autoriza é a sessão do CRM, a mesma de
    apontando para `av-agenda-tema`. Foi preciso porque já existia a rota
    `crmvendas.avtecnologias.com.br/api/*` sem worker, que manda todo `/api/`
    direto para a origem. Essa rota antiga não foi tocada.
-3. n8n: o fluxo `tSLy1vPUSyxjK11s`, ativo.
+3. n8n: o fluxo `tSLy1vPUSyxjK11s`, ativo, mais os dois fluxos do WhatsApp
+   oficial, `vPCrDtoTrm6LLyeR` e `OjO301nw252LpmAt`, também ativos.
 
 Para desfazer: apagar a rota `/api/atendimento*` no Cloudflare, desativar o
 fluxo no n8n e tirar as três inserções do worker. As tabelas podem ficar — elas
@@ -55,16 +89,35 @@ não atrapalham nada e não são lidas por nenhuma tela antiga.
 - Ensaio da fase 2, em produção: 28 de 28.
 - Ensaio da fase 3, em produção: 40 de 40, incluindo os seis números oficiais
   do padrão de código de seis dígitos (RFC 6238).
+- Ensaio da fase 4, em produção: 38 de 38 (execução n8n 759201), cobrindo os
+  dois números independentes, o menu, a Ouvidoria sigilosa fechada até para
+  administrador que não é do setor, a IA que cala quando alguém assume e volta
+  depois de encerrar, a fila de envio sem mensagem repetida, os recibos de
+  entrega e de leitura, a recusa da Meta anotada com o motivo e o protocolo
+  novo ligado ao antigo quando o cidadão volta.
 - Ensaio ponta a ponta, em produção, pela mesma consulta que o site faz:
   15 de 15 (execução n8n 758820).
+- WhatsApp de verdade, pelo endereço real do webhook: a Meta confirmou o
+  endereço, a mensagem abriu atendimento com protocolo, vieram saudação e menu
+  em mensagens separadas, a escolha do menu levou ao setor sem repetir a
+  saudação, a IA respondeu, o disparo chamou a Meta e o recibo de leitura
+  mudou a mensagem para lida.
 - Tela no navegador, contra uma cópia fiel da API: 49 de 49, sem erro de
-  página e sem barra de rolagem lateral em 390 px.
-- Depois de cada ensaio, as 18 tabelas voltaram a zero registro.
+  página e sem barra de rolagem lateral em 390 px. A tela dos números oficiais
+  foi conferida do mesmo jeito: os dois lugares aparecem, o identificador sem
+  pé nem cabeça é recusado antes de sair do navegador e o que vai para o banco
+  ao salvar é exatamente o que foi digitado.
+- O arquivo da tela que está no ar é byte a byte igual ao deste repositório
+  (sha256 `fcb79ac8bc92f3039d3540c88b52063a03ecb1490c69a53362af4c9219ef4802`).
+- Depois de cada ensaio, as 19 tabelas voltaram a zero registro.
 
 ## O que ainda falta para a prova de conceito do edital
 
-- Ligar o robô do WhatsApp na fila: hoje ele responde no fluxo antigo. Falta
-  fazer a mensagem que chega abrir atendimento na fila e a IA parar sozinha
-  quando alguém assume.
 - Os dois números oficiais pela API da Meta, que dependem do pagamento da conta
-  (erro 141006).
+  (erro 141006). O sistema inteiro já está pronto para eles: é só cadastrar o
+  identificador de cada número na tela "Números oficiais" e apontar o webhook
+  da Meta para o endereço do fluxo de entrada.
+- A assinatura `X-Hub-Signature-256` da Meta ainda não é conferida. Hoje o que
+  protege é o endereço sorteado do webhook mais a lista dos números aceitos:
+  mensagem de identificador que não está cadastrado é recusada. Conferir a
+  assinatura depende de guardar a chave do aplicativo da Meta no n8n.

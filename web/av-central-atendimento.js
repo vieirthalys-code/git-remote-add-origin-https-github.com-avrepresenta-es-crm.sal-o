@@ -777,6 +777,7 @@ var SUBS = [
 { k: 'setores', t: 'Setores' }, { k: 'equipe', t: 'Equipe' },
 { k: 'etiquetas', t: 'Etiquetas' }, { k: 'respostas', t: 'Respostas prontas' },
 { k: 'horario', t: 'Horário' }, { k: 'menu', t: 'Menu do robô' },
+{ k: 'canais', t: 'Números oficiais' },
 { k: 'config', t: 'Configuração' }, { k: 'dois', t: 'Duas etapas' }
 ];
 var DIAS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
@@ -814,6 +815,7 @@ if (E.sub === 'etiquetas') return cadEtiquetas(d);
 if (E.sub === 'respostas') return cadRespostas(d);
 if (E.sub === 'horario') return cadHorario(d);
 if (E.sub === 'menu') return cadMenu(d);
+if (E.sub === 'canais') return cadCanais(d);
 if (E.sub === 'config') return cadConfig(d);
 if (E.sub === 'dois') return cadDois(d);
 }
@@ -1069,6 +1071,53 @@ if (!String(dados.opcao || '').trim() || !String(dados.rotulo || '').trim()) ret
 recadastro('menu_salvar', dados, fechar);
 });
 }
+function cadCanais(d) {
+var lista = (E.canais || []);
+var achar = function (s) { return lista.filter(function (x) { return Number(x.slot) === s; })[0] || null; };
+/* Os dois lugares aparecem sempre, mesmo vazios: quem abre a tela ve que tem dois. */
+var linha = function (s) {
+var c = achar(s);
+var st = c ? (E.setores || []).filter(function (y) { return String(y.id) === String(c.setor_padrao_id); })[0] : null;
+return '<tr><td>' + s + 'º</td>'
++ '<td>' + esc(c ? (c.nome || 'sem apelido') : 'ainda não cadastrado') + '</td>'
++ '<td>' + esc(c ? (c.numero || '—') : '—') + '</td>'
++ '<td>' + esc(c ? (st ? st.nome : 'o menu do robô') : '—') + '</td>'
++ '<td>' + (c ? (c.ativo === false ? 'desligado' : 'no ar') : '—') + '</td>'
++ '<td class="v av-ct-naoimprime">'
++ '<button type="button" data-ed="' + s + '">' + (c ? 'Editar' : 'Cadastrar') + '</button>'
++ (c ? '<button type="button" data-rm="' + s + '">Apagar</button>' : '')
++ '</td></tr>';
+};
+d.innerHTML = '<p style="font-size:.8rem;opacity:.75;margin:0 0 12px">São os dois números de WhatsApp da instituição. Cada um trabalha sozinho: um pode cair direto num setor e o outro abrir o menu. O identificador é aquele número de identificação que a Meta mostra no painel do WhatsApp.</p>'
++ tabela(['Qual', 'Apelido', 'Telefone', 'Quem chega vai para', 'Situação', ''], [linha(1), linha(2)], '')
++ '<p style="font-size:.8rem;opacity:.75;margin:12px 0 0">Número com atendimento em aberto não sai do ar. Para parar de atender sem perder o cadastro, desmarque “no ar”.</p>';
+d.addEventListener('click', function (ev) {
+var g = function (a) { return ev.target.getAttribute && ev.target.getAttribute(a); };
+if (g('data-ed')) return formCanal(Number(g('data-ed')), achar(Number(g('data-ed'))));
+if (g('data-rm')) return recadastro('canal_remover', { slot: Number(g('data-rm')) });
+});
+}
+function formCanal(slot, c) {
+caixa((c ? 'Editar o ' : 'Cadastrar o ') + slot + 'º número',
+campo('phone_number_id', 'Identificador do número na Meta, só números', c ? c.phone_number_id : '', 'text', ' inputmode="numeric"')
++ campo('numero', 'Telefone, do jeito que as pessoas veem', c ? (c.numero || '') : '')
++ campo('nome', 'Apelido, só para a equipe se achar', c ? (c.nome || '') : '')
++ escolha('setor_padrao_id', 'Quem chegar por aqui vai para', [{ v: '', t: 'o menu do robô' }].concat(
+(E.setores || []).map(function (s) { return { v: s.id, t: s.nome }; })), c ? (c.setor_padrao_id || '') : '')
++ marca('ativo', 'No ar', c ? c.ativo !== false : true),
+function (no, fechar) {
+var dados = {
+slot: slot,
+phone_number_id: String(ler(no, 'phone_number_id') || '').trim(),
+numero: ler(no, 'numero'),
+nome: ler(no, 'nome'),
+setor_padrao_id: ler(no, 'setor_padrao_id') || '',
+ativo: ler(no, 'ativo')
+};
+if (!/^[0-9]{5,30}$/.test(dados.phone_number_id)) return aviso('O identificador da Meta é só de números, com cinco dígitos ou mais.');
+recadastro('canal_salvar', dados, fechar);
+}, c ? 'Salvar' : 'Cadastrar');
+}
 function cadConfig(d) {
 var c = E.config || {};
 d.innerHTML = '<div style="max-width:620px">'
@@ -1083,6 +1132,8 @@ d.innerHTML = '<div style="max-width:620px">'
 + '</select></label>'
 + '<label style="display:block;margin-bottom:12px;font-size:.82rem">Atendimentos ao mesmo tempo, por pessoa<input id="c_max" type="number" min="1" max="50" value="' + esc(c.max_simultaneos_padrao == null ? 5 : c.max_simultaneos_padrao) + '"></label>'
 + '<label style="display:block;margin-bottom:12px;font-size:.82rem">Guardar o histórico por quantos meses<input id="c_ret" type="number" min="1" max="240" value="' + esc(c.retencao_meses == null ? 60 : c.retencao_meses) + '"></label>'
++ '<label style="display:block;margin-bottom:6px;font-size:.82rem">O que o robô pode dizer<textarea id="c_ctx" rows="7" placeholder="Escreva aqui, com suas palavras, o que o robô tem permissão de responder: horário de funcionamento, endereço, como pedir uma segunda via, para onde encaminhar cada assunto.">' + esc(c.ia_contexto || '') + '</textarea></label>'
++ '<p style="font-size:.78rem;opacity:.7;margin:0 0 14px">O robô só responde com o que estiver escrito aqui. O que não estiver, ele não inventa: encaminha para uma pessoa.</p>'
 + '<label style="display:flex;gap:8px;align-items:center;margin-bottom:10px"><input id="c_ia1" type="checkbox"' + (c.ia_primeiro_atendimento !== false ? ' checked' : '') + '> O robô fala primeiro, antes de alguém assumir</label>'
 + '<label style="display:flex;gap:8px;align-items:center;margin-bottom:10px"><input id="c_ia2" type="checkbox"' + (c.ia_retoma_apos_encerrar !== false ? ' checked' : '') + '> O robô volta a responder depois do atendimento encerrado</label>'
 + '<label style="display:flex;gap:8px;align-items:center;margin-bottom:16px"><input id="c_2fa" type="checkbox"' + (c.exigir_2fa_admin !== false ? ' checked' : '') + '> Exigir conferência em duas etapas de quem é administrador</label>'
@@ -1097,6 +1148,7 @@ msg_encerramento: d.querySelector('#c_enc').value,
 distribuicao: d.querySelector('#c_dist').value,
 max_simultaneos_padrao: Number(d.querySelector('#c_max').value || 5),
 retencao_meses: Number(d.querySelector('#c_ret').value || 60),
+ia_contexto: d.querySelector('#c_ctx').value,
 ia_primeiro_atendimento: d.querySelector('#c_ia1').checked,
 ia_retoma_apos_encerrar: d.querySelector('#c_ia2').checked,
 exigir_2fa_admin: d.querySelector('#c_2fa').checked
@@ -1178,7 +1230,7 @@ function carregarCadastros(depois) {
 var pedidos = [
 cad('limites', {}), cad('setor_listar', {}), cad('etiqueta_listar', {}),
 cad('resposta_listar', {}), cad('horario_listar', {}), cad('menu_listar', {}),
-cad('config_ler', {}), cad('2fa_estado', {})
+cad('config_ler', {}), cad('2fa_estado', {}), cad('canal_listar', {})
 ];
 if (admin()) pedidos.push(cad('equipe_listar', {}));
 Promise.all(pedidos).then(function (r) {
@@ -1190,7 +1242,8 @@ if (r[4] && r[4].ok) { E.horarios = r[4].horarios || []; E.feriados = r[4].feria
 if (r[5] && r[5].ok) E.menu = r[5].menu || [];
 if (r[6] && r[6].ok) E.config = r[6].config || {};
 if (r[7] && r[7].ok) E.dois = r[7];
-if (r[8] && r[8].ok) E.equipe = r[8].equipe || [];
+if (r[8] && r[8].ok) E.canais = r[8].canais || [];
+if (r[9] && r[9].ok) E.equipe = r[9].equipe || [];
 if (depois) depois();
 }, function (e) { aviso(e.message); if (depois) depois(); });
 }
