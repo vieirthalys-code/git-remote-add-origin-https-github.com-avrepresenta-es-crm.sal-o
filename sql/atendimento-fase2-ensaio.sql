@@ -44,11 +44,11 @@ BEGIN
   res := res || E'\n 3 acao desconhecida recusada: ' || CASE WHEN r->>'erro' = 'ACAO_DESCONHECIDA' THEN 'ok' ELSE 'FALHOU ' || r::text END;
 
   INSERT INTO public.crm_atend_setores (empresa_id, nome, descricao, sigiloso, ordem)
-    VALUES (v_emp, 'Ouvidoria', 'Isolada e sigilosa', true, 1) RETURNING id INTO v_ouv;
+    VALUES (v_emp, 'Ouvidoria (ensaio)', 'Isolada e sigilosa', true, 1) RETURNING id INTO v_ouv;
   INSERT INTO public.crm_atend_setores (empresa_id, nome, ordem)
-    VALUES (v_emp, 'Protocolo Geral', 2) RETURNING id INTO v_ger;
+    VALUES (v_emp, 'Protocolo Geral (ensaio)', 2) RETURNING id INTO v_ger;
   INSERT INTO public.crm_atend_etiquetas (empresa_id, nome, cor)
-    VALUES (v_emp, 'Urgente', '#b42318') RETURNING id INTO v_etq;
+    VALUES (v_emp, 'Urgente (ensaio)', '#b42318') RETURNING id INTO v_etq;
   INSERT INTO public.crm_atend_equipe (empresa_id, usuario_id, nome, papel, max_simultaneos, disponivel)
     VALUES (v_emp, v_atd, 'Atendente do ensaio', 'ATENDENTE', 1, true);
   INSERT INTO public.crm_atend_equipe_setores (empresa_id, usuario_id, setor_id)

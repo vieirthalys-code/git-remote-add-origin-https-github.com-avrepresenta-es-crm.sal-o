@@ -95,25 +95,25 @@ BEGIN
 
   -- ---------- setores ----------
   r := public.crm_atend_cadastro_api(v_emp, tk_adm, 'setor_salvar',
-       jsonb_build_object('nome','Ouvidoria','sigiloso',true,'ordem',1));
+       jsonb_build_object('nome','Ouvidoria (ensaio)','sigiloso',true,'ordem',1));
   v_setor := (r->>'id')::uuid;
   res := res || E'\n10 agora o admin cria setor: '
       || CASE WHEN r->>'ok' = 'true' AND v_setor IS NOT NULL THEN 'ok' ELSE 'FALHOU ' || r::text END;
 
   r := public.crm_atend_cadastro_api(v_emp, tk_adm, 'setor_salvar',
-       jsonb_build_object('nome','ouvidoria'));
+       jsonb_build_object('nome','ouvidoria (ENSAIO)'));
   res := res || E'\n11 setor com nome repetido recusado: '
       || CASE WHEN r->>'erro' = 'SETOR_REPETIDO' THEN 'ok' ELSE 'FALHOU ' || r::text END;
 
   r := public.crm_atend_cadastro_api(v_emp, tk_adm, 'setor_salvar',
-       jsonb_build_object('id',v_setor,'nome','Ouvidoria','descricao','Isolada e sigilosa'));
+       jsonb_build_object('id',v_setor,'nome','Ouvidoria (ensaio)','descricao','Isolada e sigilosa'));
   SELECT descricao = 'Isolada e sigilosa' AND sigiloso IS TRUE INTO v_ok
     FROM public.crm_atend_setores WHERE id = v_setor;
   res := res || E'\n12 editar setor sem perder o sigilo: '
       || CASE WHEN coalesce(v_ok,false) THEN 'ok' ELSE 'FALHOU ' || r::text END;
 
   r := public.crm_atend_cadastro_api(v_emp, tk_adm, 'setor_salvar',
-       jsonb_build_object('nome','Protocolo Geral','ordem',2));
+       jsonb_build_object('nome','Protocolo Geral (ensaio)','ordem',2));
   v_setor2 := (r->>'id')::uuid;
 
   -- enche ate o teto do edital e confere que o proximo nao entra
@@ -198,12 +198,12 @@ BEGIN
       || CASE WHEN r->>'erro' = 'SEM_PERMISSAO' THEN 'ok' ELSE 'FALHOU ' || r::text END;
 
   r := public.crm_atend_cadastro_api(v_emp, tk_adm, 'etiqueta_salvar',
-       jsonb_build_object('nome','Urgente','cor','#b42318'));
+       jsonb_build_object('nome','Urgente (ensaio)','cor','#b42318'));
   v_etq := (r->>'id')::uuid;
   r := public.crm_atend_cadastro_api(v_emp, tk_adm, 'etiqueta_listar');
   res := res || E'\n24 etiqueta salva e aparece na lista: '
       || CASE WHEN v_etq IS NOT NULL AND (r->'etiquetas') @> jsonb_build_array(
-                jsonb_build_object('id',v_etq,'nome','Urgente','cor','#b42318','ativo',true))
+                jsonb_build_object('id',v_etq,'nome','Urgente (ensaio)','cor','#b42318','ativo',true))
               THEN 'ok' ELSE 'FALHOU ' || r::text END;
 
   r := public.crm_atend_cadastro_api(v_emp, tk_adm, 'resposta_salvar',
@@ -246,9 +246,9 @@ BEGIN
               THEN 'ok (hoje fechado)' ELSE 'FALHOU' END;
 
   PERFORM public.crm_atend_cadastro_api(v_emp, tk_adm, 'menu_salvar',
-    jsonb_build_object('opcao','1','rotulo','Falar com a Ouvidoria','setor_id',v_setor,'ordem',1));
+    jsonb_build_object('opcao','e1','rotulo','Falar com a Ouvidoria','setor_id',v_setor,'ordem',1));
   r := public.crm_atend_cadastro_api(v_emp, tk_adm, 'menu_salvar',
-       jsonb_build_object('opcao','1','rotulo','Outra coisa'));
+       jsonb_build_object('opcao','e1','rotulo','Outra coisa'));
   res := res || E'\n31 opcao de menu repetida no mesmo numero recusada: '
       || CASE WHEN r->>'erro' = 'OPCAO_REPETIDA' THEN 'ok' ELSE 'FALHOU ' || r::text END;
 

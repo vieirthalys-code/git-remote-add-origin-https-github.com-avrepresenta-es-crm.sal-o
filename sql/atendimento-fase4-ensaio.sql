@@ -33,12 +33,12 @@ BEGIN
   -- setores, menu e configuracao, direto na tabela
   -- (o cadastro pela tela ja foi provado no ensaio da fase 3)
   INSERT INTO public.crm_atend_setores (empresa_id, nome, sigiloso, ordem)
-  VALUES (v_emp, 'Ouvidoria', true, 1) RETURNING id INTO v_ouv;
+  VALUES (v_emp, 'Ouvidoria (ensaio)', true, 1) RETURNING id INTO v_ouv;
   INSERT INTO public.crm_atend_setores (empresa_id, nome, ordem)
-  VALUES (v_emp, 'Protocolo Geral', 2) RETURNING id INTO v_prot;
+  VALUES (v_emp, 'Protocolo Geral (ensaio)', 2) RETURNING id INTO v_prot;
   INSERT INTO public.crm_atend_menu (empresa_id, canal_slot, opcao, rotulo, setor_id, ordem)
-  VALUES (v_emp, 1, '1', 'Falar com a Ouvidoria', v_ouv, 1),
-         (v_emp, 1, '2', 'Protocolo Geral', v_prot, 2);
+  VALUES (v_emp, 1, 'e1', 'Falar com a Ouvidoria', v_ouv, 1),
+         (v_emp, 1, 'e2', 'Protocolo Geral (ensaio)', v_prot, 2);
   INSERT INTO public.crm_atend_config
     (empresa_id, ia_primeiro_atendimento, ia_retoma_apos_encerrar,
      msg_saudacao, msg_menu, msg_fora_horario, msg_espera, exigir_2fa_admin, ia_contexto)
@@ -60,7 +60,7 @@ BEGIN
 
   r := public.crm_atend_robo_api('canal_salvar', jsonb_build_object(
        'empresa_id', v_emp, 'slot', 2, 'phone_number_id', FONE2,
-       'numero', '+55 15 3000-0002', 'nome', 'Ouvidoria', 'setor_padrao_id', v_ouv));
+       'numero', '+55 15 3000-0002', 'nome', 'Ouvidoria (ensaio)', 'setor_padrao_id', v_ouv));
   res := res || E'\n 2 segundo numero, independente, com setor proprio: '
       || CASE WHEN r->>'ok' = 'true' THEN 'ok' ELSE 'FALHOU ' || r::text END;
 
@@ -98,7 +98,7 @@ BEGIN
 
   res := res || E'\n 8 o robo manda saudacao e menu, em mensagens separadas: '
       || CASE WHEN r->>'acao' = 'MENU' AND jsonb_array_length(r->'falas') = 2
-                   AND (r->'falas'->>1) LIKE '%1 - Falar com a Ouvidoria%'
+                   AND (r->'falas'->>1) LIKE '%e1 - Falar com a Ouvidoria%'
                    AND (r->'falas'->>1) LIKE '%2 - Protocolo Geral%'
               THEN 'ok' ELSE 'FALHOU ' || coalesce(r->'falas','null'::jsonb)::text END;
 
@@ -110,7 +110,7 @@ BEGIN
 
   -- ------------------------------------------- segunda mensagem: escolhe
   r := public.crm_atend_robo_api('entrada', jsonb_build_object(
-       'phone_number_id', FONE1, 'numero', CIDADAO, 'texto', '1', 'wa_id', 'wamid.ENSAIO2'));
+       'phone_number_id', FONE1, 'numero', CIDADAO, 'texto', 'e1', 'wa_id', 'wamid.ENSAIO2'));
   res := res || E'\n 9 segunda mensagem nao abre outro atendimento: '
       || CASE WHEN (r->>'ticket_id')::uuid = v_tk AND (r->>'novo') = 'false'
               THEN 'ok (mesmo protocolo)' ELSE 'FALHOU ' || r::text END;
@@ -262,7 +262,7 @@ BEGIN
                                      ia_retoma_apos_encerrar = false
    WHERE empresa_id = v_emp;
   r := public.crm_atend_robo_api('entrada', jsonb_build_object(
-       'phone_number_id', FONE1, 'numero', '5515999996666', 'texto', '2'));
+       'phone_number_id', FONE1, 'numero', '5515999996666', 'texto', 'e2'));
   res := res || E'\n28 com a IA desligada na configuracao, ela nao entra: '
       || CASE WHEN (r->>'ia_ativa') = 'false' AND r->>'acao' <> 'IA'
               THEN 'ok' ELSE 'FALHOU ' || r::text END;
@@ -279,7 +279,7 @@ BEGIN
 
   r := public.crm_atend_cadastro_api(v_emp, tk_adm, 'canal_salvar',
        jsonb_build_object('slot', 2, 'phone_number_id', FONE2,
-                          'numero', '+55 15 3000-0002', 'nome', 'Ouvidoria',
+                          'numero', '+55 15 3000-0002', 'nome', 'Ouvidoria (ensaio)',
                           'setor_padrao_id', v_ouv));
   res := res || E'\n30 o administrador cadastra o numero oficial pela tela: '
       || CASE WHEN r->>'ok' = 'true' THEN 'ok' ELSE 'FALHOU ' || r::text END;
@@ -293,7 +293,7 @@ BEGIN
   res := res || E'\n32 a tela mostra os dois numeros, com o setor de cada um: '
       || CASE WHEN jsonb_array_length(coalesce(r->'canais','[]'::jsonb)) = 2
                    AND EXISTS (SELECT 1 FROM jsonb_array_elements(r->'canais') c
-                                WHERE c->>'slot' = '2' AND c->>'setor_padrao' = 'Ouvidoria')
+                                WHERE c->>'slot' = '2' AND c->>'setor_padrao' = 'Ouvidoria (ensaio)')
                    AND EXISTS (SELECT 1 FROM jsonb_array_elements(r->'canais') c
                                 WHERE c->>'slot' = '1' AND c->>'phone_number_id' = FONE1)
               THEN 'ok' ELSE 'FALHOU ' || r::text END;
