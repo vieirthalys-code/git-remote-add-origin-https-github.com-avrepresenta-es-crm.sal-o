@@ -296,6 +296,24 @@ document.body.appendChild(a); a.click();
 setTimeout(function () { URL.revokeObjectURL(a.href); try { document.body.removeChild(a); } catch (e) { } }, 1500);
 } catch (e) { aviso('Este navegador não deixou baixar o arquivo.'); }
 }
+function baixarBytes(nome, b64, tipo) {
+try {
+var cru = atob(String(b64 || '').replace(/\s+/g, ''));
+var bytes = new Uint8Array(cru.length);
+for (var i = 0; i < cru.length; i++) bytes[i] = cru.charCodeAt(i);
+var b = new Blob([bytes], { type: tipo || 'application/octet-stream' });
+var a = el('a'); a.href = URL.createObjectURL(b); a.download = nome || 'arquivo';
+document.body.appendChild(a); a.click();
+setTimeout(function () { URL.revokeObjectURL(a.href); try { document.body.removeChild(a); } catch (e) { } }, 1500);
+} catch (e) { aviso('Este navegador não deixou baixar o arquivo.'); }
+}
+function tamanho(n) {
+n = Number(n || 0);
+if (!n) return '';
+if (n < 1024) return n + ' B';
+if (n < 1048576) return (n / 1024).toFixed(0) + ' KB';
+return (n / 1048576).toFixed(1) + ' MB';
+}
 function paraCsv(colunas, linhas) {
 var sep = ';';
 function cel(v) {
@@ -409,7 +427,7 @@ function pintarAbas() {
 var n = document.getElementById('av-ct-abas');
 if (!n) return;
 n.innerHTML = ABAS.filter(function (a) {
-if (a.k === 'cadastros') return gestor();
+if (a.k === 'cadastros') return true;  /* quem nao e gestor ve so Duas etapas */
 if (a.k === 'registro' || a.k === 'relatorio') return gestor();
 return true;
 }).map(function (a) {
@@ -493,13 +511,144 @@ E.detalhe = r;
 pintar();
 }, function (e) { aviso(e.message); });
 }
+/* Le o arquivo que o atendente escolheu e devolve em base64. Sem anexo,
+   devolve nada e a resposta segue so com o texto. */
+/* O edital pede que a Camara consiga sair com os dados dela quando quiser.
+   Isto baixa a conversa inteira num arquivo JSON, que qualquer sistema le,
+   e se a pessoa quiser leva os arquivos junto. So administrador. */
+function exportarTudo(comArquivos) {
+if (E.ocupado) return;
+E.ocupado = true;
+aviso('Montando a exportação. Pode demorar um pouco.');
+var d = {};
+if (comArquivos) d.com_arquivos = 'true';
+if (BUSCA.de) d.de = BUSCA.de;
+if (BUSCA.ate) d.ate = BUSCA.ate;
+op('exportar', d).then(function (r) {
+E.ocupado = false;
+if (!deuCerto(r)) return;
+var hoje = new Date().toISOString().slice(0, 10);
+baixar('central-de-atendimento-' + hoje + '.json', JSON.stringify(r, null, 2), 'application/json');
+aviso(r.atendimentos_total + ' atendimento(s) e ' + (comArquivos ? r.arquivos_total : 0) + ' arquivo(s) no arquivo baixado.');
+}, function (e) { E.ocupado = false; aviso(e.message); });
+}
+function barraExportarTudo(raiz) {
+if (!admin()) return;
+var b = el('div', 'av-ct-sair av-ct-naoimprime');
+b.innerHTML = '<button type="button" data-t="so">Levar tudo (só as conversas)</button>'
++ '<button type="button" data-t="com">Levar tudo (conversas e arquivos)</button>';
+b.addEventListener('click', function (ev) {
+var k = ev.target.getAttribute && ev.target.getAttribute('data-t');
+if (k) exportarTudo(k === 'com');
+});
+raiz.appendChild(b);
+}
+function lerArquivo(f) {
+if (!f) return Promise.resolve(null);
+return new Promise(function (pronto, deu) {
+try {
+var leitor = new FileReader();
+leitor.onerror = function () { deu(new Error('Não consegui ler esse arquivo.')); };
+leitor.onload = function () {
+var r = String(leitor.result || '');
+var corte = r.indexOf(',');
+pronto({
+b64: corte >= 0 ? r.slice(corte + 1) : r,
+nome: f.name || 'arquivo',
+mime: f.type || 'application/octet-stream'
+});
+};
+leitor.readAsDataURL(f);
+} catch (e) { deu(new Error('Este navegador não deixou ler o arquivo.')); }
+});
+}
+function baixarArquivo(arquivoId, nome) {
+if (E.ocupado) return;
+E.ocupado = true;
+op('arquivo', { arquivo_id: arquivoId }).then(function (r) {
+E.ocupado = false;
+if (!deuCerto(r)) return;
+baixarBytes(r.nome || nome || 'arquivo', r.conteudo_b64, r.mime);
+}, function (e) { E.ocupado = false; aviso(e.message); });
+}
+/* Fora das 24 horas o WhatsApp so aceita modelo que a Meta aprovou. Aqui o
+   atendente escolhe um, preenche as lacunas e ve como vai ficar antes de ir. */
+function caixaModelo(t) {
+op('modelos', {}).then(function (r) {
+if (!deuCerto(r)) return;
+var lista = r.itens || [];
+if (!lista.length) {
+return aviso('Ainda não há modelo aprovado pela Meta. Os modelos são aprovados no painel da Meta e entram aqui sozinhos.');
+}
+var corpoCx = '<label>Modelo<select name="nome">'
++ lista.map(function (m) {
+return '<option value="' + esc(m.nome) + '">' + esc(m.nome)
++ (m.categoria ? ' — ' + esc(String(m.categoria).toLowerCase()) : '') + '</option>';
+}).join('') + '</select></label>'
++ '<div id="av-ct-lacunas"></div>'
++ '<p id="av-ct-previa" style="margin:10px 0 0;font-size:.85rem;background:rgba(15,23,42,.05);padding:9px 11px;border-radius:9px"></p>';
+caixa('Mandar um modelo aprovado', corpoCx, function (no, fechar) {
+var nome = String(ler(no, 'nome') || '');
+var m = lista.filter(function (x) { return x.nome === nome; })[0];
+if (!m) return aviso('Escolha um modelo.');
+var valores = [];
+for (var i = 1; i <= Number(m.variaveis || 0); i++) {
+var v = String(ler(no, 'v' + i) || '').trim();
+if (!v) return aviso('Falta preencher a lacuna ' + i + ' do modelo.');
+valores.push(v);
+}
+op('responder', { ticket_id: t.id, modelo_nome: m.nome, modelo_idioma: m.idioma, modelo_valores: valores })
+.then(function (res) {
+if (deuCerto(res)) { fechar(); recarregarTicket(); }
+}, function (e) { aviso(e.message); });
+}, 'Enviar');
+var sel = q('.av-ct-cx select[name="nome"]');
+function desenhar() {
+var m = lista.filter(function (x) { return x.nome === (sel ? sel.value : ''); })[0] || lista[0];
+var alvo = document.getElementById('av-ct-lacunas');
+if (!alvo || !m) return;
+var html = '';
+for (var i = 1; i <= Number(m.variaveis || 0); i++) {
+html += '<label>Lacuna ' + i + '<input name="v' + i + '" placeholder="o que entra no lugar de {{' + i + '}}"></label>';
+}
+alvo.innerHTML = html;
+previa();
+alvo.addEventListener('input', previa);
+}
+function previa() {
+var m = lista.filter(function (x) { return x.nome === (sel ? sel.value : ''); })[0] || lista[0];
+var alvo = document.getElementById('av-ct-previa');
+if (!alvo || !m) return;
+var txt = String(m.corpo || '');
+for (var i = 1; i <= Number(m.variaveis || 0); i++) {
+var cp = q('.av-ct-cx [name="v' + i + '"]');
+txt = txt.split('{{' + i + '}}').join(cp && cp.value ? cp.value : '{{' + i + '}}');
+}
+alvo.innerHTML = '<strong>Como vai chegar:</strong><br>'
++ (m.cabecalho ? esc(m.cabecalho) + '<br>' : '') + esc(txt)
++ (m.rodape ? '<br>' + esc(m.rodape) : '');
+}
+if (sel) sel.addEventListener('change', desenhar);
+desenhar();
+}, function (e) { aviso(e.message); });
+}
 function bolha(m) {
 if (m.tipo === 'SISTEMA') return '<div class="av-ct-bolha sistema">' + esc(m.texto || '') + '</div>';
 var casa = m.direcao === 'SAIDA';
 var corpoMsg = m.texto ? esc(m.texto) : '';
-if (!m.texto && m.midia_nome) corpoMsg = '<em>' + esc(m.midia_nome) + '</em>';
-else if (!m.texto) corpoMsg = '<em>' + esc((m.tipo || 'arquivo').toLowerCase()) + '</em>';
-if (m.midia_url && m.texto) corpoMsg += '<br><em>' + esc(m.midia_nome || 'arquivo') + '</em>';
+if (!m.texto && !m.arquivo_id) {
+corpoMsg = '<em>' + esc(m.midia_nome || (m.tipo || 'arquivo').toLowerCase()) + '</em>';
+}
+if (m.arquivo_id) {
+var nomeArq = m.midia_nome || 'arquivo';
+var medida = tamanho(m.midia_bytes);
+corpoMsg += (corpoMsg ? '<br>' : '')
++ '<button type="button" class="av-ct-naoimprime" data-arq="' + esc(m.arquivo_id) + '"'
++ ' data-arqnome="' + esc(nomeArq) + '"'
++ ' style="border:0;background:transparent;padding:0;font:inherit;color:inherit;text-decoration:underline;cursor:pointer">'
++ '&#128206; ' + esc(nomeArq) + (medida ? ' (' + esc(medida) + ')' : '') + '</button>';
+}
+if (m.erro) corpoMsg += '<br><em style="opacity:.75">não saiu: ' + esc(m.erro) + '</em>';
 var pe = hora(m.criado_em) + (casa ? (m.por_ia ? ' · robô' : ' · equipe') : '');
 return '<div class="av-ct-bolha ' + (casa ? 'de-casa' : 'de-fora') + '">' + corpoMsg
 + '<span class="pe">' + esc(pe) + '</span></div>';
@@ -539,7 +688,13 @@ lado.innerHTML = '<div class="av-ct-conversa">'
 + '<div class="pe"><select id="av-ct-pronta" style="flex:1;min-width:150px;padding:7px 9px;border-radius:9px;border:1px solid rgba(15,23,42,.18);background:transparent;color:inherit">'
 + '<option value="">Resposta pronta…</option>'
 + (E.respostas || []).map(function (r) { return '<option value="' + esc(r.id) + '">' + esc(r.atalho + ' — ' + r.titulo) + '</option>'; }).join('')
-+ '</select><button type="button" class="forte" data-ac="responder" style="border:0;border-radius:9px;padding:8px 16px;background:var(--av-acento,#1f3a68);color:#fff;font:inherit;cursor:pointer">Enviar</button></div></div>')
++ '</select>'
++ '<label for="av-ct-anexo" title="Anexar foto, vídeo, áudio ou documento"'
++ ' style="border:1px solid rgba(15,23,42,.18);border-radius:9px;padding:7px 11px;cursor:pointer;white-space:nowrap">&#128206; Anexo</label>'
++ '<input id="av-ct-anexo" type="file" style="display:none">'
++ '<button type="button" data-ac="modelo" style="border:1px solid rgba(15,23,42,.18);border-radius:9px;padding:7px 11px;background:transparent;color:inherit;font:inherit;cursor:pointer;white-space:nowrap">Modelo aprovado</button>'
++ '<button type="button" class="forte" data-ac="responder" style="border:0;border-radius:9px;padding:8px 16px;background:var(--av-acento,#1f3a68);color:#fff;font:inherit;cursor:pointer">Enviar</button></div>'
++ '<p id="av-ct-anexonome" style="margin:6px 0 0;font-size:.8rem;opacity:.8"></p></div>')
 + '</div>'
 + ((d.notas || []).length ? '<div style="margin-top:12px"><h4 style="margin:0 0 7px;font-size:.86rem;opacity:.8">Notas internas (o cidadão não vê)</h4>'
 + (d.notas || []).map(function (n) {
@@ -560,7 +715,23 @@ var ta = document.getElementById('av-ct-texto');
 if (achou && ta) { ta.value = achou.texto; ta.focus(); }
 pronta.value = '';
 });
+var anexo = document.getElementById('av-ct-anexo');
+if (anexo) anexo.addEventListener('change', function () {
+var f = anexo.files && anexo.files[0];
+var p = document.getElementById('av-ct-anexonome');
+if (!p) return;
+if (!f) { p.textContent = ''; return; }
+if (f.size > 26214400) {
+p.textContent = '';
+anexo.value = '';
+return aviso('O arquivo tem ' + tamanho(f.size) + '. O limite do WhatsApp é 25 MB.');
+}
+p.innerHTML = 'vai junto: <strong>' + esc(f.name) + '</strong> (' + esc(tamanho(f.size)) + ') — '
++ '<button type="button" data-ac="tiraranexo" style="border:0;background:transparent;padding:0;font:inherit;color:inherit;text-decoration:underline;cursor:pointer">tirar</button>';
+});
 lado.addEventListener('click', function (ev) {
+var arq = ev.target.getAttribute && ev.target.getAttribute('data-arq');
+if (arq) return baixarArquivo(arq, ev.target.getAttribute('data-arqnome'));
 var a = ev.target.getAttribute && ev.target.getAttribute('data-ac');
 if (a) acao(a, t);
 });
@@ -570,16 +741,42 @@ if (E.ticket) abrirTicket(); else atualizar();
 }
 function acao(a, t) {
 if (E.ocupado) return;
+if (a === 'tiraranexo') {
+var ax = document.getElementById('av-ct-anexo');
+var px = document.getElementById('av-ct-anexonome');
+if (ax) ax.value = '';
+if (px) px.textContent = '';
+return;
+}
 if (a === 'responder') {
 var ta = document.getElementById('av-ct-texto');
 var txt = ta ? String(ta.value || '').trim() : '';
-if (!txt) return aviso('Escreva a resposta antes de enviar.');
+var anx = document.getElementById('av-ct-anexo');
+var arqf = anx && anx.files && anx.files[0];
+if (!txt && !arqf) return aviso('Escreva a resposta ou escolha um arquivo antes de enviar.');
+if (arqf && arqf.size > 26214400) return aviso('O arquivo tem ' + tamanho(arqf.size) + '. O limite do WhatsApp é 25 MB.');
 E.ocupado = true;
-return op('responder', { ticket_id: t.id, texto: txt }).then(function (r) {
+return lerArquivo(arqf).then(function (anexado) {
+var dados = { ticket_id: t.id };
+if (txt) dados.texto = txt;
+if (anexado) {
+dados.arquivo_b64 = anexado.b64;
+dados.arquivo_nome = anexado.nome;
+dados.arquivo_mime = anexado.mime;
+}
+return op('responder', dados);
+}).then(function (r) {
 E.ocupado = false;
-if (deuCerto(r)) { if (ta) ta.value = ''; recarregarTicket(); }
+if (deuCerto(r)) {
+if (ta) ta.value = '';
+if (anx) anx.value = '';
+var pn = document.getElementById('av-ct-anexonome');
+if (pn) pn.textContent = '';
+recarregarTicket();
+}
 }, function (e) { E.ocupado = false; aviso(e.message); });
 }
+if (a === 'modelo') return caixaModelo(t);
 if (a === 'assumir' || a === 'pendente' || a === 'ia') {
 var dados = { ticket_id: t.id };
 if (a === 'ia') dados.ativa = !t.ia_ativa;
@@ -656,7 +853,7 @@ function (e) { aviso(e.message); });
 }
 
 /* ---------------------------------------------------------------- buscar */
-var BUSCA = { busca: '', status: '', setor_id: '', de: '', ate: '', pagina: 1 };
+var BUSCA = { busca: '', status: '', setor_id: '', atendente_id: '', etiqueta_id: '', de: '', ate: '', pagina: 1 };
 function pintarBuscar() {
 var c = corpo();
 c.innerHTML = '<div class="av-ct-filtro av-ct-naoimprime">'
@@ -670,6 +867,14 @@ return '<option value="' + o[0] + '"' + (BUSCA.status === o[0] ? ' selected' : '
 + (E.setores || []).map(function (s) {
 return '<option value="' + esc(s.id) + '"' + (BUSCA.setor_id === String(s.id) ? ' selected' : '') + '>' + esc(s.nome) + '</option>';
 }).join('') + '</select></label>'
++ '<label>Atendente<select id="bp"><option value="">Qualquer pessoa</option>'
++ (E.equipe || []).filter(function (p) { return p.ativo !== false; }).map(function (p) {
+return '<option value="' + esc(p.usuario_id) + '"' + (BUSCA.atendente_id === String(p.usuario_id) ? ' selected' : '') + '>' + esc(p.nome || p.email || 'sem nome') + '</option>';
+}).join('') + '</select></label>'
++ '<label>Etiqueta<select id="be"><option value="">Qualquer etiqueta</option>'
++ (E.etiquetas || []).filter(function (x) { return x.ativo !== false; }).map(function (x) {
+return '<option value="' + esc(x.id) + '"' + (BUSCA.etiqueta_id === String(x.id) ? ' selected' : '') + '>' + esc(x.nome) + '</option>';
+}).join('') + '</select></label>'
 + '<label>De<input id="bd" type="date" value="' + esc(BUSCA.de) + '"></label>'
 + '<label>Até<input id="ba" type="date" value="' + esc(BUSCA.ate) + '"></label>'
 + '<button type="button" id="bgo">Buscar</button></div>'
@@ -678,6 +883,8 @@ function buscar() {
 BUSCA.busca = String((document.getElementById('bq') || {}).value || '').trim();
 BUSCA.status = String((document.getElementById('bs') || {}).value || '');
 BUSCA.setor_id = String((document.getElementById('bt') || {}).value || '');
+BUSCA.atendente_id = String((document.getElementById('bp') || {}).value || '');
+BUSCA.etiqueta_id = String((document.getElementById('be') || {}).value || '');
 BUSCA.de = String((document.getElementById('bd') || {}).value || '');
 BUSCA.ate = String((document.getElementById('ba') || {}).value || '');
 if (BUSCA.de && BUSCA.ate && BUSCA.de > BUSCA.ate) return aviso('A data inicial está depois da data final.');
@@ -685,6 +892,8 @@ var d = { pagina: 1, limite: 100 };
 if (BUSCA.busca) d.busca = BUSCA.busca;
 if (BUSCA.status) d.status = BUSCA.status;
 if (BUSCA.setor_id) d.setor_id = BUSCA.setor_id;
+if (BUSCA.atendente_id) d.atendente_id = BUSCA.atendente_id;
+if (BUSCA.etiqueta_id) d.etiqueta_id = BUSCA.etiqueta_id;
 if (BUSCA.de) d.de = BUSCA.de;
 if (BUSCA.ate) d.ate = BUSCA.ate;
 op('tickets', d).then(function (r) {
@@ -736,6 +945,14 @@ var c = corpo();
 var r = E.relatorio;
 if (!r) { c.innerHTML = '<p class="av-ct-vazio">Carregando o relatório…</p>'; return; }
 c.innerHTML = '';
+if (admin()) {
+var cx = el('div'); cx.style.marginBottom = '22px';
+cx.innerHTML = '<h3 style="margin:0 0 4px;font-size:1rem">Levar os dados embora</h3>'
++ '<p style="margin:0 0 8px;font-size:.84rem;opacity:.8">Baixa a conversa inteira num arquivo JSON, '
++ 'que qualquer sistema consegue ler. Respeita o período escolhido na aba Buscar.</p>';
+barraExportarTudo(cx);
+c.appendChild(cx);
+}
 function bloco(titulo, colunas, linhas) {
 var d = el('div'); d.style.marginBottom = '26px';
 d.innerHTML = '<h3 style="margin:0 0 10px;font-size:1rem">' + esc(titulo) + '</h3>';
@@ -804,9 +1021,13 @@ return '<p style="font-size:.8rem;opacity:.75;margin:0 0 12px">' + usados + ' de
 }
 function pintarCadastros() {
 var c = corpo();
+if (!gestor()) E.sub = 'dois';
 c.innerHTML = '<nav class="av-ct-sub av-ct-naoimprime">'
-+ SUBS.filter(function (s) { return s.k === 'dois' || s.k === 'etiquetas' || s.k === 'respostas'
-|| s.k === 'horario' || s.k === 'menu' || admin(); })
++ SUBS.filter(function (s) {
+if (s.k === 'dois') return true;              /* a chave de duas etapas e de cada um */
+if (!gestor()) return false;                  /* o resto do cadastro e de quem manda */
+return s.k === 'etiquetas' || s.k === 'respostas' || s.k === 'horario' || s.k === 'menu' || admin();
+})
 .map(function (s) {
 return '<button type="button" data-s="' + s.k + '" class="' + (E.sub === s.k ? 'on' : '') + '">' + esc(s.t) + '</button>';
 }).join('') + '</nav><div id="av-ct-cad"></div>';

@@ -340,6 +340,91 @@ BEGIN
       FROM public.crm_atend_etiquetas e
       WHERE e.empresa_id = p_empresa AND e.ativo IS TRUE));
 
+  -- --------------------------------------------------------------------
+  -- Levar tudo embora, em formato aberto. O edital pede que a Camara possa
+  -- sair com os dados dela quando quiser, sem depender da gente. Entao sai
+  -- um arquivo JSON com a conversa inteira e, se pedir, os arquivos juntos.
+  -- So administrador, e fica registrado no livro quem levou e quando.
+  -- --------------------------------------------------------------------
+  ELSIF p_acao = 'exportar' THEN
+    IF v_papel <> 'ADMIN' THEN
+      RETURN jsonb_build_object('ok', false, 'erro', 'SO_ADMINISTRADOR');
+    END IF;
+
+    SELECT coalesce(jsonb_agg(jsonb_build_object(
+             'protocolo', t.protocolo,
+             'numero_cliente', t.numero_cliente,
+             'nome_cliente', t.nome_cliente,
+             'setor', (SELECT nome FROM public.crm_atend_setores WHERE id = t.setor_id),
+             'status', t.status,
+             'classificacao', t.classificacao,
+             'sigiloso', t.sigiloso,
+             'canal_slot', t.canal_slot,
+             'atendente', (SELECT q.nome FROM public.crm_atend_equipe q
+                            WHERE q.empresa_id = t.empresa_id AND q.usuario_id = t.atendente_id),
+             'aberto_em', t.aberto_em,
+             'entrou_fila_em', t.entrou_fila_em,
+             'assumido_em', t.assumido_em,
+             'primeira_resposta_em', t.primeira_resposta_em,
+             'encerrado_em', t.encerrado_em,
+             'etiquetas', (SELECT coalesce(jsonb_agg(e.nome ORDER BY e.nome), '[]'::jsonb)
+                             FROM public.crm_atend_ticket_etiquetas te
+                             JOIN public.crm_atend_etiquetas e ON e.id = te.etiqueta_id
+                            WHERE te.ticket_id = t.id),
+             'mensagens', (SELECT coalesce(jsonb_agg(jsonb_build_object(
+                     'quando', m.criado_em, 'de', m.direcao, 'tipo', m.tipo,
+                     'texto', m.texto, 'modelo', m.modelo_nome, 'por_ia', m.por_ia,
+                     'entrega', m.entrega, 'erro', m.erro,
+                     'arquivo_nome', m.midia_nome, 'arquivo_tipo', m.midia_mime,
+                     'arquivo_bytes', m.midia_bytes,
+                     'arquivo_id', (SELECT a.id FROM public.crm_atend_arquivos a
+                                     WHERE a.mensagem_id = m.id ORDER BY a.criado_em LIMIT 1))
+                   ORDER BY m.criado_em), '[]'::jsonb)
+                 FROM public.crm_atend_mensagens m WHERE m.ticket_id = t.id),
+             'notas', (SELECT coalesce(jsonb_agg(jsonb_build_object(
+                     'quando', nt.criado_em, 'texto', nt.texto) ORDER BY nt.criado_em), '[]'::jsonb)
+                 FROM public.crm_atend_notas nt WHERE nt.ticket_id = t.id),
+             'caminho', (SELECT coalesce(jsonb_agg(jsonb_build_object(
+                     'quando', tr.criado_em, 'motivo', tr.motivo,
+                     'de', sd.nome, 'para', sp.nome) ORDER BY tr.criado_em), '[]'::jsonb)
+                 FROM public.crm_atend_transferencias tr
+                 LEFT JOIN public.crm_atend_setores sd ON sd.id = tr.de_setor_id
+                 LEFT JOIN public.crm_atend_setores sp ON sp.id = tr.para_setor_id
+                WHERE tr.ticket_id = t.id))
+           ORDER BY t.aberto_em), '[]'::jsonb)
+      INTO v_lista
+      FROM public.crm_atend_tickets t
+     WHERE t.empresa_id = p_empresa
+       AND (v_de IS NULL OR t.aberto_em >= v_de)
+       AND (v_ate IS NULL OR t.aberto_em < v_ate + 1);
+
+    SELECT count(*) INTO v_conta FROM public.crm_atend_arquivos a
+     WHERE a.empresa_id = p_empresa;
+
+    INSERT INTO public.crm_atend_auditoria
+      (empresa_id, usuario_id, usuario_email, acao, alvo_tipo, detalhe)
+    VALUES (p_empresa, v_user, v_email, 'EXPORTACAO_COMPLETA', 'atendimento',
+            jsonb_build_object('atendimentos', jsonb_array_length(v_lista),
+                               'com_arquivos', coalesce(p_dados->>'com_arquivos','') = 'true',
+                               'de', v_de, 'ate', v_ate));
+
+    RETURN jsonb_build_object('ok', true,
+      'formato', 'crm-atendimento-exportacao-v1',
+      'gerado_em', now(),
+      'atendimentos_total', jsonb_array_length(v_lista),
+      'arquivos_total', v_conta,
+      'atendimentos', v_lista,
+      'arquivos', CASE WHEN coalesce(p_dados->>'com_arquivos','') = 'true'
+        THEN (SELECT coalesce(jsonb_agg(jsonb_build_object(
+                       'arquivo_id', a.id, 'protocolo', t.protocolo, 'nome', a.nome,
+                       'tipo', a.mime, 'bytes', a.bytes, 'sha256', a.sha256,
+                       'quando', a.criado_em, 'conteudo_b64', encode(a.conteudo, 'base64'))
+                     ORDER BY a.criado_em), '[]'::jsonb)
+                FROM public.crm_atend_arquivos a
+                JOIN public.crm_atend_tickets t ON t.id = a.ticket_id
+               WHERE a.empresa_id = p_empresa AND a.conteudo IS NOT NULL)
+        ELSE '[]'::jsonb END);
+
   -- modelos de mensagem ja aprovados pela Meta
   ELSIF p_acao = 'modelos' THEN
     RETURN jsonb_build_object('ok', true, 'itens', coalesce((

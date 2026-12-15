@@ -309,6 +309,42 @@ BEGIN
       || CASE WHEN jsonb_array_length(r->'itens') = 0 THEN 'ok'
               ELSE 'FALHOU ' || left(r::text,150) END || E'\n';
 
+  -- ================= LEVAR TUDO EMBORA =================
+  n := n+1;
+  r := public.crm_atend_api(EMP, tk_adm, 'exportar', jsonb_build_object('com_arquivos','true'));
+  res := res || lpad(n::text,2) || ' a exportacao completa sai em formato aberto: '
+      || CASE WHEN coalesce((r->>'ok')::boolean,false)
+                   AND (r->>'atendimentos_total')::int = 1
+                   AND (r->'atendimentos'->0->>'protocolo') = '2026-900006'
+                   AND jsonb_array_length(r->'atendimentos'->0->'mensagens') >= 4
+              THEN 'ok (1 atendimento, ' || jsonb_array_length(r->'atendimentos'->0->'mensagens') || ' mensagens)'
+              ELSE 'FALHOU ' || left(r::text,200) END || E'\n';
+
+  n := n+1;
+  res := res || lpad(n::text,2) || ' a exportacao leva os arquivos junto: '
+      || CASE WHEN jsonb_array_length(r->'arquivos') = 2
+                   AND decode(r->'arquivos'->0->>'conteudo_b64','base64') = BIN
+              THEN 'ok (2 arquivos com conteudo)'
+              ELSE 'FALHOU ' || left((r->'arquivos')::text,150) END || E'\n';
+
+  n := n+1;
+  r := public.crm_atend_api(EMP, tk_adm, 'exportar', '{}'::jsonb);
+  res := res || lpad(n::text,2) || ' sem pedir arquivo, a exportacao nao carrega byte a toa: '
+      || CASE WHEN jsonb_array_length(r->'arquivos') = 0 AND (r->>'arquivos_total')::int = 2
+              THEN 'ok' ELSE 'FALHOU ' || left(r::text,150) END || E'\n';
+
+  n := n+1;
+  r := public.crm_atend_api(EMP, tk_fora, 'exportar', '{}'::jsonb);
+  res := res || lpad(n::text,2) || ' quem nao e administrador nao leva os dados: '
+      || CASE WHEN (r->>'erro') = 'SO_ADMINISTRADOR' THEN 'ok'
+              ELSE 'FALHOU ' || left(r::text,120) END || E'\n';
+
+  n := n+1;
+  SELECT count(*) INTO v_n FROM public.crm_atend_auditoria
+   WHERE empresa_id = EMP AND acao = 'EXPORTACAO_COMPLETA';
+  res := res || lpad(n::text,2) || ' quem levou os dados fica no livro: '
+      || CASE WHEN v_n = 2 THEN 'ok (2 exportacoes)' ELSE 'FALHOU (' || v_n || ')' END || E'\n';
+
   -- ================= O BACKUP E A VOLTA DELE =================
   n := n+1;
   SELECT * INTO v_bk FROM public.crm_atend_backup_exportar();
