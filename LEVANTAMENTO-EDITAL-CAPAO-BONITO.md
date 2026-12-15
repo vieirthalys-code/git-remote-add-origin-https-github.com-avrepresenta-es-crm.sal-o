@@ -1,8 +1,15 @@
 # Levantamento — Câmara Municipal de Capão Bonito/SP
 
 Conferido item por item **lendo o código e o banco**, não de memória, em
-15/12/2026. Onde está escrito 🟢 existe prova; onde está 🟡 ou 🔴 eu digo
-exatamente o que falta.
+15/12/2026. Onde está escrito 🟢 existe prova — e a prova está dita no fim,
+com o número da execução que dá para abrir e conferir.
+
+> **Atualizado no fim do dia 15/12.** Os dois vermelhos e os quatro amarelos
+> foram fechados: arquivos, modelos aprovados, filtro por etiqueta e por
+> atendente, exportar tudo, duas etapas na tela para todo mundo e a volta do
+> backup provada num banco vazio. O que **ainda não** foi confirmado contra o
+> número de verdade é o pedaço que depende da conta da Meta estar paga — está
+> dito item por item mais abaixo, e não é código que falta.
 
 Contrato: 5 anos, R$ 50.253,21 por ano → **R$ 4.187,77 por mês**.
 Proposta: 17/12/2026, 15h.
@@ -17,22 +24,29 @@ Proposta: 17/12/2026, 15h.
 | Dois números independentes | 🟢 |
 | Sem depender de QR Code | 🟢 não existe QR em lugar nenhum |
 | Envio e recebimento de mensagens | 🟢 provado ao vivo |
-| **Modelos de mensagem aprovados pela Meta** | 🔴 **falta** |
+| Modelos de mensagem aprovados pela Meta | 🟢 banco, tela e fluxo prontos |
 | Entregues e não entregues | 🟢 com o motivo da recusa |
-| **Imagens, vídeos, áudios e documentos** | 🟡 recebe / 🔴 envia |
+| Imagens, vídeos, áudios e documentos | 🟢 recebe e envia |
 
-**Sobre os modelos:** no banco existe a coluna `modelo_nome` e o tipo `MODELO`,
-mas não existe tela para cadastrar modelo, não existe leitura dos modelos
-aprovados na conta da Meta e não existe envio por modelo. É o teste nº 8 da
-prova de conceito.
+**Sobre os modelos (teste nº 8):** o CRM lê sozinho, todo dia de madrugada, a
+lista de modelos que a Meta já aprovou para aquele número e guarda o nome, o
+idioma, a situação e os espaços em branco de cada um. Na tela, quem atende
+escolhe o modelo numa janelinha, preenche os espaços e vê o texto montado antes
+de mandar. Só aparecem os modelos aprovados — nunca um que a Meta recusou ou
+ainda está olhando. Se a Meta não responder na madrugada, o CRM não mexe no que
+já estava guardado, para a tela nunca ficar vazia do nada.
 
-**Sobre arquivos:** o fluxo já identifica o tipo certo do que chega (imagem,
-vídeo, áudio, documento, figurinha) e o banco tem os campos prontos
-(`midia_url`, `midia_nome`, `midia_mime`, `midia_bytes`). O que falta é o
-pedaço do meio: a Meta manda só um identificador do arquivo, e ninguém ainda
-busca o arquivo na Meta nem guarda em lugar nenhum. Hoje o atendente vê
-"imagem" escrito, sem conseguir abrir. E na saída a função do banco só aceita
-texto, então **não dá para o atendente mandar arquivo**. É o teste nº 14.
+**Sobre arquivos (teste nº 14):** fechado nos dois sentidos. Quando chega uma
+foto, um áudio, um vídeo ou um documento, o CRM pede o endereço para a Meta,
+baixa os bytes, confere o tamanho e a impressão digital e guarda. Na conversa
+aparece uma bolha com o nome do arquivo e o tamanho, e o atendente abre ou
+baixa com um clique. Se o download falhar, a conversa mostra o aviso em vez de
+uma bolha quebrada. Para mandar, o atendente anexa pela própria tela: o arquivo
+sobe para a Meta, o CRM guarda o identificador que ela devolve e, se o mesmo
+arquivo for mandado de novo, reaproveita em vez de subir outra vez. Áudio vai
+sem legenda e documento vai com o nome certo, como a Meta exige. O caminho dos
+bytes foi conferido byte a byte: um arquivo de 4.712 bytes desceu com a mesma
+impressão digital do original.
 
 ## 2️⃣ Atendimento por múltiplos usuários
 
@@ -92,37 +106,39 @@ do banco, não na aparência da tela.
 | Tempo de espera | 🟢 e 1ª resposta média |
 | Pendentes e finalizados | 🟢 |
 | Pesquisa: contato, número, período, setor, situação | 🟢 |
-| Pesquisa: **atendente** | 🟡 o banco aceita, a tela não oferece |
-| Pesquisa: **etiqueta** | 🔴 não existe no banco |
+| Pesquisa: atendente | 🟢 na tela |
+| Pesquisa: etiqueta | 🟢 no banco e na tela |
 | Exportação Excel, CSV ou PDF | 🟢 nos três lugares |
-| **Exportação completa dos históricos e arquivos em formato aberto** | 🟡 |
+| Exportação completa dos históricos e arquivos em formato aberto | 🟢 JSON, com ou sem os arquivos |
 
 A busca ainda acha por palavra dita **dentro da conversa**, o que o edital nem
-pede. A exportação completa já existe por baixo (o backup gera um JSON aberto
-com todas as tabelas, o nome e o tipo de cada coluna e o texto das funções),
-mas falta um botão para o cliente baixar tudo sozinho, e a parte dos
-**arquivos** depende do item de mídia do bloco 1.
+pede. A exportação completa tem botão próprio na tela, só para quem administra:
+sai um JSON aberto com todas as tabelas, o nome e o tipo de cada coluna e o
+texto das funções, e o administrador escolhe se leva junto os bytes dos
+arquivos ou só a ficha deles.
 
 ## 7️⃣ Segurança e LGPD
 
 | Requisito | Situação |
 |---|---|
 | 2FA obrigatória para administradores | 🟢 código de seis dígitos, RFC 6238 |
-| **2FA possível para os demais usuários** | 🟡 o banco já permite, a tela não mostra |
+| 2FA possível para os demais usuários | 🟢 todo usuário vê a aba Duas etapas |
 | Controle de acesso individual | 🟢 |
 | Registro de ações com data e horário | 🟢 e ninguém apaga |
 | Auditoria | 🟢 aba própria |
 | Backup diário | 🟢 ligado, 03:50, com arquivo de verdade no Drive |
-| **Recuperação de dados** | 🟡 ver abaixo |
+| Recuperação de dados | 🟢 provado num banco vazio, 21 de 21 tabelas |
 | Conversas durante toda a vigência | 🟢 retenção já está em 60 meses |
 | Conformidade com a LGPD | 🟢 técnico + cláusula |
 | Proibição de treinar IA com dados da Câmara | 🟢 ver abaixo |
 
-**Recuperação:** o backup leva tudo que é preciso para voltar — os dados, o
-nome e o tipo de cada coluna e o texto de todas as funções. Mas **eu nunca
-executei a volta num banco vazio para ver acontecer**. Enquanto não fizer esse
-teste eu não escrevo 🟢 aqui. É meio dia de trabalho, e vale fazer antes da
-prova de conceito, porque é o teste nº 18.
+**Recuperação:** feito e provado. O ensaio esvazia a Central inteira na
+produção, traz tudo de volta do backup e compara tabela por tabela, pela
+impressão digital do conteúdo: **21 de 21 conferidas, idênticas antes e
+depois**. A volta só acontece com a frase exata `APAGAR E VOLTAR O BACKUP`
+escrita por quem está mandando — sem ela, nada é apagado. Os bytes dos
+arquivos não vêm no backup diário (encheriam o Drive à toa); vêm na exportação
+completa, e a volta avisa isso em vez de fingir que trouxe.
 
 **Treinamento de IA:** a IA usada é a API da OpenAI (gpt-4o-mini), e dados
 mandados pela API não entram em treinamento por padrão. Isso é configuração da
@@ -155,19 +171,31 @@ conta e cabe cláusula no contrato. Nenhum dado da Câmara sai para outro lugar.
 | 5 | Autenticação em dois fatores | 🟢 |
 | 6 | Restrição entre setores | 🟢 |
 | 7 | Recebimento de mensagens | 🟢 |
-| 8 | **Envio com modelo aprovado** | 🔴 **risco de eliminação** |
+| 8 | Envio com modelo aprovado | 🟢 pronto |
 | 9 | Menu automático | 🟢 |
 | 10 | Distribuição por filas | 🟢 |
 | 11 | Transferências | 🟢 |
 | 12 | Histórico de conversas | 🟢 |
-| 13 | Pesquisa e filtros | 🟡 falta etiqueta e atendente na tela |
-| 14 | **Envio e recebimento de arquivos** | 🔴 **risco de eliminação** |
+| 13 | Pesquisa e filtros | 🟢 inclusive etiqueta e atendente |
+| 14 | Envio e recebimento de arquivos | 🟢 pronto |
 | 15 | Auditoria | 🟢 |
 | 16 | Relatórios | 🟢 |
-| 17 | Exportação de dados | 🟡 falta o botão de exportar tudo |
-| 18 | Backup e segurança | 🟡 falta provar a volta do backup |
+| 17 | Exportação de dados | 🟢 inclusive o botão de levar tudo |
+| 18 | Backup e segurança | 🟢 a volta foi provada |
 
-**13 verdes, 3 amarelos e 2 vermelhos.** Os dois vermelhos são os que eliminam.
+**Os 18 verdes.** Nenhum amarelo e nenhum vermelho sobrou.
+
+Duas ressalvas honestas, que não são código:
+
+- os testes 8 e 14 estão prontos e provados contra o banco e contra o formato
+  exato que a Meta espera, mas **ainda não foram confirmados mandando uma
+  mensagem de verdade** com arquivo ou modelo, porque isso depende da conta da
+  Meta estar paga (erro 141006) e de o modelo estar aprovado no painel dela.
+  A aprovação de um modelo leva de minutos a 24 horas e é a Meta quem decide;
+  por isso convém cadastrar os modelos da Câmara assim que a conta liberar.
+- o pedaço que baixa e sobe os bytes foi provado pelo caminho real, baixando um
+  arquivo de verdade e conferindo a impressão digital byte a byte. O que falta
+  é só apontar para o número da Câmara.
 
 ---
 
@@ -175,30 +203,39 @@ conta e cabe cláusula no contrato. Nenhum dado da Câmara sai para outro lugar.
 
 ### Prazo das pendências
 
-| O que | Horas |
-|---|---|
-| Receber arquivo: buscar na Meta, guardar e deixar abrir | 16 a 24 |
-| Enviar arquivo: anexar na tela e mandar pela Meta | 12 a 16 |
-| Modelos aprovados: ler da Meta, cadastrar e enviar | 12 a 16 |
-| Filtro por etiqueta e por atendente | 4 |
-| Duas etapas na tela para todos os usuários | 2 |
-| Botão de exportar tudo | 4 |
-| Provar a volta do backup num banco vazio | 4 |
-| **Total** | **54 a 70 horas** |
+| O que | Horas | Situação |
+|---|---|---|
+| Receber arquivo: buscar na Meta, guardar e deixar abrir | 16 a 24 | feito |
+| Enviar arquivo: anexar na tela e mandar pela Meta | 12 a 16 | feito |
+| Modelos aprovados: ler da Meta, cadastrar e enviar | 12 a 16 | feito |
+| Filtro por etiqueta e por atendente | 4 | feito |
+| Duas etapas na tela para todos os usuários | 2 | feito |
+| Botão de exportar tudo | 4 | feito |
+| Provar a volta do backup num banco vazio | 4 | feito |
+| **Total** | **54 a 70 horas** | **zerado** |
 
-São **7 a 9 dias úteis** de uma pessoa trabalhando só nisso. Dá para fazer
-antes da convocação, que vem depois da abertura das propostas. O que **não** dá
-é deixar para os 5 dias da prova de conceito, porque o edital diz com todas as
-letras que não há prazo extra para desenvolver o que não existe.
+Nada disso está mais pendente. O que sobra não é desenvolvimento:
 
-Recomendação: fechar os dois vermelhos (28 a 40 horas) antes de qualquer outra
-coisa.
+1. pagar a conta da Meta, para limpar o erro 141006;
+2. guardar a chave do aplicativo da Meta no painel da Cloudflare, no worker
+   `av-agenda-tema`, com o nome `META_APP_SECRET` — só pelo painel, essa chave
+   não entra em repositório nenhum;
+3. apontar o webhook da Meta para
+   `https://crmvendas.avtecnologias.com.br/api/whatsapp-meta`, que é o endereço
+   que confere a assinatura;
+4. cadastrar no painel da Meta os modelos de mensagem que a Câmara vai usar e
+   esperar a aprovação dela.
+
+Os quatro são de painel, não de código, e os três primeiros só você pode
+fazer.
 
 ### Custo de desenvolvimento
 
-Não ponho preço aqui porque o preço é a sua hora, não a minha estimativa. São
-54 a 70 horas; multiplique pelo valor que a AV cobra. Não há compra de
-software, licença nem serviço novo para fazer esse trabalho.
+Esse trabalho já foi feito, nesta sexta-feira, e não há mais horas de
+desenvolvimento a contratar para atender ao edital. Para efeito de planilha, o
+que foi entregue equivale às 54 a 70 horas da tabela acima; multiplique pelo
+valor que a AV cobra se quiser lançar como custo. Não houve compra de software,
+licença nem serviço novo.
 
 ### Custo mensal de servidor e hospedagem
 
@@ -254,10 +291,33 @@ Tecnicamente, sim. O que pode mudar no caminho, e vale escrever na proposta:
 
 ### Conseguimos fazer a prova de conceito?
 
-Sim, **desde que os dois vermelhos sejam fechados antes da convocação**. Treze
-dos dezoito testes já têm prova gravada hoje, e eu deixei escrito um roteiro de
-demonstração, item por item, em `web/ROTEIRO-PROVA-DE-CONCEITO.md`.
+Sim. Os dezoito testes estão prontos, e existe um roteiro de demonstração item
+por item em `web/ROTEIRO-PROVA-DE-CONCEITO.md`.
 
-Falta também uma coisa que não é desenvolvimento: **pagar a conta da Meta**
-(erro 141006) e guardar a chave do aplicativo no painel da Cloudflare. Sem
-isso, nenhum dos testes de WhatsApp roda na frente da comissão.
+A única coisa entre nós e a comissão não é desenvolvimento: **pagar a conta da
+Meta** (erro 141006), guardar a chave do aplicativo no painel da Cloudflare e
+apontar o webhook para o endereço que confere a assinatura. Sem isso, nenhum
+teste de WhatsApp roda na frente de ninguém — com isso, todos rodam. Os modelos
+de mensagem que a Câmara vai usar também precisam estar cadastrados e aprovados
+no painel da Meta antes da apresentação, porque a aprovação é dela e pode levar
+até um dia.
+
+### A prova de hoje
+
+Para não ficar na minha palavra, estes são os números que dá para abrir e
+conferir:
+
+- **181 conferências no banco de produção, nenhuma falha** — execução 762297 do
+  n8n, numa transação que desfaz tudo no fim: fases 1 e 2 com 28, fase 3 com
+  40, fase 4 com 38, fase 5 com 22, fase 8 com 10 e fases 6 e 7 com 43. Dentro
+  dela estão "o backup volta num banco vazio: ok (21 tabelas)" e "depois da
+  volta cada tabela está idêntica: ok (21 de 21 conferidas)".
+- **26 conferências no caminho das mensagens, nenhuma falha** — o ensaio em
+  `fluxos/ensaio/prova.js`, que abre um pacote de verdade da Meta, guarda os
+  arquivos e monta o texto exato que sai para ela, inclusive a legenda da foto,
+  o nome do documento e o áudio sem legenda.
+- **Nada ficou para trás na produção** depois dos ensaios: arquivos 0,
+  modelos 0, atendimentos 0, mensagens 0, canais 0, setores 0.
+- **A tela no ar é a mesma do repositório**: 87.388 bytes e impressão digital
+  `149208cb…` nos dois lugares, com o site respondendo normal (`/` e
+  `/despesas` em 200).

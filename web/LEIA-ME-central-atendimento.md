@@ -6,7 +6,7 @@ arquivo que já existia foi apagado ou alterado.
 
 ## Onde cada coisa mora
 
-**Banco (Postgres do Cloudfy)** — 20 tabelas novas, todas com nome começando
+**Banco (Postgres do Cloudfy)** — 22 tabelas novas, todas com nome começando
 em `crm_atend_`, e as funções que mexem nelas. Os arquivos que criam tudo isso
 estão em `sql/`:
 
@@ -30,9 +30,26 @@ estão em `sql/`:
   Central, com o nome e o tipo de cada coluna e o texto de todas as funções, e
   `crm_atend_backup_situacao()`, que responde se o backup está em dia. Nada
   disso é liberado para o site.
+- `atendimento-fase6-arquivos.sql` — os arquivos: a tabela
+  `crm_atend_arquivos`, que guarda os bytes de cada foto, vídeo, áudio ou
+  documento com a impressão digital, e as funções que o fluxo do WhatsApp usa
+  para guardar o que chega, entregar o que vai sair e anotar o identificador
+  que a Meta devolve. O teto é 25 MB por arquivo, que é o do WhatsApp.
+- `atendimento-fase7-modelos.sql` — os modelos aprovados pela Meta: a tabela
+  `crm_atend_modelos`, a função que guarda o que a Meta respondeu (traduzindo
+  a situação para português) e a que monta o texto final preenchendo as
+  lacunas. Modelo que sumiu da Meta fica pausado, nunca é apagado.
+- `atendimento-fase8-meta.sql` — a ponte com a Meta: o número da conta da Meta
+  aprendido sozinho na primeira mensagem que chega, a lista desses números
+  para o fluxo dos modelos percorrer, e o recado de anexo que não desceu.
 - `atendimento-fase2-ensaio.sql`, `atendimento-fase3-ensaio.sql`,
-  `atendimento-fase4-ensaio.sql` e `atendimento-fase5-ensaio.sql` — os ensaios
-  que conferem tudo e desfazem no fim.
+  `atendimento-fase4-ensaio.sql`, `atendimento-fase5-ensaio.sql`,
+  `atendimento-fase6-ensaio.sql` e `atendimento-fase8-ensaio.sql` — os ensaios
+  que conferem tudo e desfazem no fim. Para rodar os seis de uma vez na
+  produção, sem deixar rastro, existe o fluxo n8n
+  `AV Central - Ferramenta: rodar todos os ensaios (desfaz tudo no fim)`
+  (id `Xk5snOoowV7TBdPo`): cada ensaio roda no próprio bloco, que é desfeito
+  antes do seguinte começar, e o relatório dos seis sai junto no fim.
 
 Tetos gravados no banco, como o edital pede: 10 setores, 25 pessoas na equipe,
 3 administradores, 3 supervisores, 20 atendentes.
@@ -59,10 +76,24 @@ caminho sorteado e impossível de adivinhar. Dois fluxos cuidam disso:
   `crm_atend_robo_api` e, conforme a resposta, põe na fila as falas prontas
   (saudação, menu, aviso de fora de horário) ou pergunta para a IA, com as
   regras de como falar e com o que o administrador escreveu na tela.
+  Quando a mensagem vem com foto, vídeo, áudio ou documento, o mesmo fluxo
+  pede o endereço do arquivo para a Meta, baixa os bytes e guarda. Se o
+  download falhar, escreve na própria mensagem que o anexo não desceu, para o
+  atendente ver — nunca some calado.
 - `AV Central de Atendimento - Disparar WhatsApp oficial`
   (id `OjO301nw252LpmAt`): tira da fila e manda pela Meta, anota quando sai,
   quando é entregue, quando é lida e, se a Meta recusar, o motivo. Roda quando
   a entrada chama e também de minuto em minuto, para não deixar nada parado.
+  Leva três coisas diferentes: texto vai como texto; arquivo sobe na Meta na
+  primeira vez e depois reusa o identificador que ela devolveu, então o mesmo
+  arquivo nunca sobe duas vezes; modelo aprovado vai como modelo, com as
+  lacunas já preenchidas pelo banco.
+- `AV Central de Atendimento - Modelos aprovados pela Meta`
+  (id `8Ggv3lK7gO1L05j6`): uma vez por dia pergunta à Meta quais modelos já
+  foram aprovados e atualiza a lista. Se a Meta não responder, aquela conta é
+  pulada e nada do que já está guardado é mexido.
+
+O desenho dos três fluxos e o ensaio deles estão em `fluxos/LEIA-ME.md`.
 
 Só número cadastrado em **Números oficiais** é aceito: mensagem de um
 identificador desconhecido é recusada.
@@ -155,8 +186,8 @@ não atrapalham nada e não são lidas por nenhuma tela antiga.
   período de trás para frente nem sai do navegador, e o que vai para o banco é
   `de` e `ate` no formato que a função espera.
 - O arquivo da tela que está no ar é byte a byte igual ao deste repositório
-  (sha256 `113d0729097be886b8422774b46fdce435f5bd83d75d52342bb680d75d1f58e0`,
-  77.224 bytes).
+  (sha256 `149208cb1abc59a6240513e15d0297e70ca72f524aaf55dfc36b5a776cc97291`,
+  87.388 bytes).
 - Ensaio da fase 5, em produção: 22 de 22 (execução n8n 759507), cobrindo o
   arquivo que abre e diz o formato, as 19 tabelas da Central inteiras dentro
   dele, a mensagem sigilosa e o atendimento sigiloso guardados, o nome e o tipo
@@ -169,7 +200,29 @@ não atrapalham nada e não são lidas por nenhuma tela antiga.
   bytes, com as 19 tabelas, registrado no caderno como `SALVO_NO_DRIVE` e
   conferido pela impressão digital. Perguntando ao banco como está o backup:
   `em_dia: true`.
-- Depois de cada ensaio, as 20 tabelas voltaram a zero registro.
+- Ensaio das fases 6 e 7, em produção: 43 de 43, cobrindo o arquivo que chega
+  e é guardado com a impressão digital conferida, a recusa de arquivo vazio, de
+  base64 estragado e de arquivo acima de 25 MB, quem pode e quem não pode
+  baixar, a baixa registrada no livro, os modelos da Meta guardados e
+  traduzidos, o modelo recusado que não sai, a lacuna em branco que não sai, a
+  exportação completa em formato aberto só para administrador, e a Central
+  esvaziada e trazida inteira de volta do backup, com as 21 tabelas conferidas
+  uma a uma.
+- Ensaio da fase 8, em produção: 10 de 10.
+- Os seis ensaios do banco rodados de uma vez na produção (execução n8n
+  762297): 28, 40, 38, 22, 10 e 43 — 181 conferências, nenhuma falha, e no
+  banco não sobrou nada.
+- Ensaio dos fluxos do WhatsApp (`fluxos/ensaio/prova.js`): 26 de 26, com um
+  pacote igual ao que a Meta manda de verdade — texto, foto com legenda,
+  documento com vírgula e aspas no nome e recibo de entrega. Vai do pacote que
+  chega até o JSON que sairia para a Meta, passando pelas consultas exatas dos
+  nós de banco.
+- O trecho que depende da Meta de verdade (baixar os bytes de um arquivo) foi
+  provado em separado, pelo mesmo caminho de nós: arquivo baixado, virado em
+  base64 e conferido no banco — 4.712 bytes e impressão digital
+  `1b22a63195202806c07801469a6b36bc32ab7781de5371e55f147585907a3716`, igual à
+  do arquivo no repositório, byte por byte.
+- Depois de cada ensaio, as 22 tabelas voltaram a zero registro.
 
 ## O que ainda falta para a prova de conceito do edital
 
