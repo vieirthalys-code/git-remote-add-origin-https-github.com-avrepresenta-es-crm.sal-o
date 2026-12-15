@@ -87,3 +87,34 @@ AS $fn$
 $fn$;
 
 REVOKE ALL ON FUNCTION public.crm_atend_canais_meta() FROM PUBLIC;
+
+-- ---------------------------------------------------------------------------
+-- Quando o arquivo nao veio.
+--
+-- Se a Meta aceitar a mensagem mas o download do anexo falhar, a conversa nao
+-- pode ficar fingindo que nada aconteceu: o atendente precisa ver que veio um
+-- arquivo e que ele nao desceu. Escreve o motivo na propria mensagem, que a
+-- tela ja mostra em "nao saiu". Nao mexe na entrega: a mensagem chegou mesmo,
+-- foi o anexo que faltou.
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.crm_atend_arquivo_falhou(p_dados jsonb)
+RETURNS jsonb
+LANGUAGE plpgsql
+VOLATILE SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $fn$
+DECLARE v_n integer;
+BEGIN
+  IF NOT coalesce((p_dados->>'mensagem_id') ~* '^[0-9a-f-]{36}$', false) THEN
+    RETURN jsonb_build_object('ok', false, 'erro', 'MENSAGEM_NAO_INFORMADA');
+  END IF;
+  UPDATE public.crm_atend_mensagens
+     SET erro = NULLIF(left(btrim(coalesce(p_dados->>'erro','')), 400), '')
+   WHERE id = (p_dados->>'mensagem_id')::uuid
+     AND direcao = 'ENTRADA';
+  GET DIAGNOSTICS v_n = ROW_COUNT;
+  RETURN jsonb_build_object('ok', v_n > 0);
+END
+$fn$;
+
+REVOKE ALL ON FUNCTION public.crm_atend_arquivo_falhou(jsonb) FROM PUBLIC;

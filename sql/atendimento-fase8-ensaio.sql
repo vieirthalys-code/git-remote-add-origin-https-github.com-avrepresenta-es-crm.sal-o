@@ -17,7 +17,7 @@ SET search_path TO 'public', 'pg_temp'
 AS $fn$
 DECLARE
   res text := ''; n int := 0;
-  EMP uuid; v_setor uuid;
+  EMP uuid; v_setor uuid; v_tk uuid; v_msg uuid;
   r jsonb;
   v_txt text; v_ok boolean; v_qtd int;
 BEGIN
@@ -35,6 +35,12 @@ BEGIN
   INSERT INTO public.crm_atend_canais (empresa_id, slot, phone_number_id, numero, nome, setor_padrao_id, ativo)
   VALUES (EMP, 1, '900000000008', '5515900000008', 'Ensaio 8', v_setor, true),
          (EMP, 2, '900000000009', '5515900000009', 'Ensaio 8 desligado', v_setor, false);
+  INSERT INTO public.crm_atend_tickets (empresa_id, canal_slot, numero_cliente, nome_cliente,
+                                        protocolo, status, setor_id, ia_ativa)
+  VALUES (EMP, 1, '5515900008888', 'Cidadao do ensaio 8', '2026-900008', 'NA_FILA', v_setor, false)
+  RETURNING id INTO v_tk;
+  INSERT INTO public.crm_atend_mensagens (empresa_id, ticket_id, direcao, tipo, texto, entrega)
+  VALUES (EMP, v_tk, 'ENTRADA', 'IMAGEM', NULL, 'ENTREGUE') RETURNING id INTO v_msg;
 
   -- ================= APRENDER A CONTA DA META =================
   n := n+1;
@@ -98,7 +104,28 @@ BEGIN
   res := res || lpad(n::text,2) || ' a lista diz de qual empresa e cada numero: '
       || CASE WHEN coalesce(v_ok,false) THEN 'ok' ELSE 'FALHOU' END || E'\n';
 
+  -- ================= QUANDO O ARQUIVO NAO DESCE =================
+  n := n+1;
+  r := public.crm_atend_arquivo_falhou(jsonb_build_object(
+         'mensagem_id', v_msg, 'erro', 'a Meta nao entregou o arquivo'));
+  SELECT m.erro INTO v_txt FROM public.crm_atend_mensagens m WHERE m.id = v_msg;
+  res := res || lpad(n::text,2) || ' anexo que nao desceu aparece na conversa: '
+      || CASE WHEN coalesce((r->>'ok')::boolean,false) AND v_txt = 'a Meta nao entregou o arquivo'
+              THEN 'ok' ELSE 'FALHOU ' || coalesce(v_txt,'(vazio)') END || E'\n';
+
+  n := n+1;
+  SELECT (m.entrega = 'ENTREGUE') INTO v_ok FROM public.crm_atend_mensagens m WHERE m.id = v_msg;
+  res := res || lpad(n::text,2) || ' a mensagem continua entregue, so o anexo faltou: '
+      || CASE WHEN coalesce(v_ok,false) THEN 'ok' ELSE 'FALHOU' END || E'\n';
+
+  n := n+1;
+  r := public.crm_atend_arquivo_falhou(jsonb_build_object('mensagem_id', 'nao-e-um-numero'));
+  res := res || lpad(n::text,2) || ' sem dizer qual mensagem nao escreve nada: '
+      || CASE WHEN r->>'erro' = 'MENSAGEM_NAO_INFORMADA' THEN 'ok' ELSE 'FALHOU ' || r::text END || E'\n';
+
   -- ---------------- limpar ----------------
+  DELETE FROM public.crm_atend_mensagens WHERE ticket_id = v_tk;
+  DELETE FROM public.crm_atend_tickets WHERE id = v_tk;
   DELETE FROM public.crm_atend_canais WHERE empresa_id = EMP AND slot IN (1,2)
      AND phone_number_id IN ('900000000008','900000000009');
   DELETE FROM public.crm_atend_setores WHERE id = v_setor;
