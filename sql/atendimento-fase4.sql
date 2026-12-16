@@ -415,11 +415,17 @@ BEGIN
 
   -- --------------------------------------------------------- fila de envio
   ELSIF p_acao = 'para_enviar' THEN
-    -- o que ficou preso saindo ha mais de 5 minutos volta para a fila
+    -- O que ficou preso saindo volta para a fila. A conta e desde que a
+    -- mensagem COMECOU a sair, nunca desde que foi escrita: contando desde que
+    -- foi escrita, mensagem que esperou sua vez numa fila grande ja nascia
+    -- vencida, e a passada seguinte a devolvia para a fila enquanto a primeira
+    -- ainda estava mandando -- o cidadao recebia a mesma coisa duas vezes.
+    -- A janela e folgada de proposito: tem que ser maior que o tempo maximo
+    -- de uma passada do disparo, senao a duplicata volta.
     UPDATE public.crm_atend_mensagens
        SET entrega = 'PENDENTE'
      WHERE direcao = 'SAIDA' AND entrega = 'ENVIANDO'
-       AND criado_em < now() - interval '5 minutes';
+       AND coalesce(entrega_em, criado_em) < now() - interval '15 minutes';
 
     -- pega um punhado, marca como saindo e devolve, tudo de uma vez so,
     -- para dois disparos ao mesmo tempo nunca levarem a mesma mensagem
@@ -435,8 +441,10 @@ BEGIN
        LIMIT v_limite
        FOR UPDATE OF m SKIP LOCKED
     ), marcadas AS (
+      -- anota a hora de comecar a sair; quem confirma depois sobrescreve com a
+      -- hora de verdade, entao nada se perde
       UPDATE public.crm_atend_mensagens m
-         SET entrega = 'ENVIANDO'
+         SET entrega = 'ENVIANDO', entrega_em = now()
         FROM alvo a WHERE m.id = a.id
       RETURNING m.*
     )

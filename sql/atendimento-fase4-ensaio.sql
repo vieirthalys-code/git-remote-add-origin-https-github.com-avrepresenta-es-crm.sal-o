@@ -209,12 +209,28 @@ BEGIN
   res := res || E'\n21 quando a Meta recusa, a mensagem fica marcada com o motivo: '
       || CASE WHEN v_ok THEN 'ok' ELSE 'FALHOU' END;
 
+  -- O disparo pegou essa mensagem e morreu no meio ha 20 minutos. O que conta
+  -- para destravar e a hora em que ela COMECOU a sair, nao a hora em que foi
+  -- escrita, entao e essa hora que o ensaio envelhece.
   UPDATE public.crm_atend_mensagens SET entrega = 'ENVIANDO',
-         criado_em = now() - interval '20 minutes' WHERE id = v_msg;
+         criado_em = now() - interval '40 minutes',
+         entrega_em = now() - interval '20 minutes' WHERE id = v_msg;
   r := public.crm_atend_robo_api('para_enviar', jsonb_build_object('limite', 50));
   res := res || E'\n22 mensagem presa saindo volta sozinha para a fila: '
       || CASE WHEN EXISTS (SELECT 1 FROM jsonb_array_elements(r->'itens') i
                             WHERE (i->>'mensagem_id')::uuid = v_msg)
+              THEN 'ok' ELSE 'FALHOU' END;
+
+  -- O outro lado da mesma regra, que e o que evita mandar duas vezes: uma
+  -- mensagem que ESTA saindo agora nao pode ser devolvida para a fila, senao
+  -- a passada seguinte do disparo manda a mesma coisa de novo.
+  UPDATE public.crm_atend_mensagens SET entrega = 'ENVIANDO',
+         criado_em = now() - interval '40 minutes',
+         entrega_em = now() - interval '2 minutes' WHERE id = v_msg;
+  r := public.crm_atend_robo_api('para_enviar', jsonb_build_object('limite', 50));
+  res := res || E'\n22b mensagem que esta saindo agora nao sai duas vezes: '
+      || CASE WHEN NOT EXISTS (SELECT 1 FROM jsonb_array_elements(r->'itens') i
+                                WHERE (i->>'mensagem_id')::uuid = v_msg)
               THEN 'ok' ELSE 'FALHOU' END;
 
   -- ------------------------------------------------- fora do horario
