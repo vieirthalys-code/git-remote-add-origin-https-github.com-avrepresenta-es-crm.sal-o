@@ -313,13 +313,39 @@ de mensagem que a Câmara vai usar também precisam estar cadastrados e aprovado
 no painel da Meta antes da apresentação, porque a aprovação é dela e pode levar
 até um dia.
 
+### Teste de carga, 16/12
+
+Além dos ensaios, o sistema foi posto sob carga pesada: 1000 cidadãos mandando
+mensagem e 150 colaboradores clicando todos os botões ao mesmo tempo, num banco
+de ensaio isolado com as mesmas funções da produção. **Apareceram dois defeitos
+que os ensaios não pegavam**, porque ensaio roda uma chamada de cada vez:
+
+1. duas mensagens do mesmo número no mesmo milésimo abriam **dois**
+   atendimentos (6 conexões contra 60 cidadãos geraram 62 atendimentos);
+2. dois atendentes clicando no mesmo atendimento da fila recebiam **os dois** um
+   "pode atender", e só o último ficava com ele (767 "ok" para 515 atendimentos
+   distintos, com 0,3 a 16 ms entre os pares).
+
+Os dois foram consertados, provados e aplicados em produção no mesmo dia.
+Depois do conserto: 2000 chamadas em corrida sobre 200 cidadãos geraram
+exatamente 200 atendimentos, nenhum repetido; e entre atendentes comuns nenhum
+atendimento foi dado a dois. Os números completos, com antes e depois, estão em
+`TESTE-DE-CARGA.md`.
+
+O teto medido: o site aguentou 1500 pedidos com até 150 ao mesmo tempo sem um
+único erro, o banco responde a maioria das chamadas em menos de 3 ms, e o
+gargalo é o n8n, que executa **17 a 18 mensagens por segundo**. Para 25 usuários
+e 150 atendimentos por mês, folga de sobra. Se 1000 pessoas escrevessem no mesmo
+instante, nada quebraria e ninguém perderia mensagem — a última seria respondida
+uns 55 segundos depois.
+
 ### A prova de hoje
 
 Para não ficar na minha palavra, estes são os números que dá para abrir e
 conferir:
 
-- **181 conferências no banco de produção, nenhuma falha** — execuções 762297 e
-  762639 do n8n, numa transação que desfaz tudo no fim: fases 1 e 2 com 28,
+- **181 conferências no banco de produção, nenhuma falha** — execuções 762297,
+  762639 e, já com os consertos de simultaneidade aplicados, 773311 do n8n, numa transação que desfaz tudo no fim: fases 1 e 2 com 28,
   fase 3 com 40, fase 4 com 38, fase 5 com 22, fase 8 com 10 e fases 6 e 7 com
   43. Dentro dela estão "o backup volta num banco vazio: ok (21 tabelas)" e
   "depois da volta cada tabela está idêntica: ok (21 de 21 conferidas)".
