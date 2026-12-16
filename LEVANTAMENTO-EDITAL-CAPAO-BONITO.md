@@ -317,16 +317,25 @@ até um dia.
 
 Além dos ensaios, o sistema foi posto sob carga pesada: 1000 cidadãos mandando
 mensagem e 150 colaboradores clicando todos os botões ao mesmo tempo, num banco
-de ensaio isolado com as mesmas funções da produção. **Apareceram dois defeitos
-que os ensaios não pegavam**, porque ensaio roda uma chamada de cada vez:
+de ensaio isolado com as mesmas funções da produção. **Apareceram quatro
+defeitos que os ensaios não pegavam**, porque ensaio roda uma chamada de cada
+vez. Dois saíram do teste de carga e dois da varredura feita depois, em cima de
+todo caminho que decide lendo e grava em seguida:
 
 1. duas mensagens do mesmo número no mesmo milésimo abriam **dois**
    atendimentos (6 conexões contra 60 cidadãos geraram 62 atendimentos);
 2. dois atendentes clicando no mesmo atendimento da fila recebiam **os dois** um
    "pode atender", e só o último ficava com ele (767 "ok" para 515 atendimentos
-   distintos, com 0,3 a 16 ms entre os pares).
+   distintos, com 0,3 a 16 ms entre os pares);
+3. o limite de atendimentos ao mesmo tempo por atendente vazava: limite de 2 e a
+   pessoa ficava com 3;
+4. o botão Reabrir criava atendimento novo sem olhar se o cidadão já tinha um
+   aberto — **dois cliques davam dois protocolos**, sem precisar de
+   simultaneidade nenhuma, e oito cliques simultâneos davam oito.
 
-Os dois foram consertados, provados e aplicados em produção no mesmo dia.
+Os quatro foram consertados, provados e aplicados em produção no mesmo dia.
+Passaram no teste sem precisar de conserto o teto de 25 usuários do contrato, os
+tetos de papel, o encerramento e a geração de protocolo.
 Depois do conserto: 2000 chamadas em corrida sobre 200 cidadãos geraram
 exatamente 200 atendimentos, nenhum repetido; e entre atendentes comuns nenhum
 atendimento foi dado a dois. Os números completos, com antes e depois, estão em
