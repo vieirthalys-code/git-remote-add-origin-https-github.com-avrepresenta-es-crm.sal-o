@@ -1,0 +1,41 @@
+// Limpa marcacao e devolve uma mensagem por item. Se a IA falhar, ninguem recebe nada
+// automatico: o atendimento fica na fila esperando uma pessoa.
+const limpar = (t) => (t || '')
+  .toString()
+  .replace(/\*\*/g, '')
+  .replace(/^#+\s*/gm, '')
+  .replace(/^\s*[-*•]\s+/gm, '')
+  .replace(/`/g, '')
+  .replace(/\s*—\s*/g, ', ')
+  .trim();
+
+// De qual atendimento e cada resposta. A conta e por posicao: o no da IA esta em
+// "continuar mesmo com erro", entao cada conversa que entrou la tem exatamente um
+// item de volta, na mesma ordem. Antes isso era procurado pela ligacao entre os
+// itens, dentro do laco -- e quando a IA falhava essa ligacao se perdia, a
+// passada inteira caia e a mensagem do cidadao sumia sem ninguem saber.
+const conversas = (() => { try { return $('Montar a conversa').all(); } catch (e) { return []; } })();
+const itens = $input.all();
+
+const saida = [];
+for (let i = 0; i < itens.length; i++) {
+  const j = itens[i].json || {};
+  const ticket = String(((conversas[i] || {}).json || {}).ticket_id || '');
+  // sem saber de qual atendimento e, nao escreve nada: melhor nao responder do
+  // que responder para a pessoa errada. Quem esta na fila continua na fila.
+  if (!ticket) continue;
+  let falas = [];
+  try {
+    const bruto = ((j.choices || [])[0] || {}).message || {};
+    const obj = JSON.parse(bruto.content || '{}');
+    falas = Array.isArray(obj.mensagens) ? obj.mensagens : [];
+  } catch (e) {
+    falas = [];
+  }
+  for (const f of falas.slice(0, 4)) {
+    const t = limpar(f).slice(0, 600);
+    if (!t) continue;
+    saida.push({ json: { b64: Buffer.from(JSON.stringify({ ticket_id: ticket, texto: t, por_ia: 'true' }), 'utf8').toString('base64') } });
+  }
+}
+return saida;

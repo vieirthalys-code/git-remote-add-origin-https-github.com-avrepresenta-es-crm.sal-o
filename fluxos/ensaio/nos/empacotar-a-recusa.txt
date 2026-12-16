@@ -1,0 +1,13 @@
+const e = $json.error || $json;
+const motivo = (
+  (e && e.message) ||
+  (e && e.error && e.error.message) ||
+  JSON.stringify(e)
+).toString().slice(0, 380);
+
+let mid = '';
+try { mid = String($('Juntar os envios').item.json.mensagem_id || ''); } catch (err) { mid = ''; }
+if (!mid) { try { mid = String($('Pegar o arquivo').item.json.mensagem_id || ''); } catch (err) { mid = ''; } }
+if (!mid) mid = String(($json && $json.mensagem_id) || '');
+
+return { json: { mensagem_id: mid, b64: Buffer.from(motivo, 'utf8').toString('base64') } };
