@@ -131,6 +131,51 @@ proposital — o contrário derrubaria o atendimento.
 
 ---
 
+## Como testar cada passo, na hora
+
+Cada passo tem um jeito de conferir sozinho, sem esperar ninguém. A coluna
+"antes" é o que responde hoje, 16/12, conferido agora.
+
+| Passo | Como testar | Antes | Depois de feito |
+|---|---|---|---|
+| 1. Conta paga | tentar um envio pela tela | recusa `141006` | a mensagem sai |
+| 2. Conta atribuída ao usuário | no n8n, executar **"Ferramenta: conferir a conta da Meta"** | lista de contas **vazia** | a conta da Câmara aparece na lista |
+| 3. Chave guardada | o comando de teste abaixo | `503 CHAVE_DA_META_NAO_CONFIGURADA` | `403` (assinatura inválida) |
+| 4. Webhook apontado | o botão **Verificar e salvar** da própria Meta | — | a Meta aceita e marca `messages` |
+| 5. Número cadastrado | abrir **Cadastros › Números oficiais** | nenhum canal | o número aparece com o setor de destino |
+| 6. Modelos aprovados | no n8n, executar **"Modelos aprovados pela Meta"** | 0 modelos | os modelos aprovados aparecem na tela de envio |
+| 7. Porta dos fundos | o segundo comando abaixo | `200 Workflow was started` | `403` |
+
+Teste do passo 3 — a porta da assinatura:
+
+```bash
+curl -i -X POST https://crmvendas.avtecnologias.com.br/api/whatsapp-meta -H 'content-type: application/json' --data '{"object":"whatsapp_business_account","entry":[]}'
+```
+
+Teste do passo 7 — a porta dos fundos do n8n:
+
+```bash
+curl -i -X POST https://possessivebull-n8n.cloudfy.live/webhook/whatsapp-oficial-67a325ac2c0db1c4 -H 'content-type: application/json' --data '{"object":"whatsapp_business_account","entry":[]}'
+```
+
+### O teste final, de ponta a ponta
+
+Com os passos 1 a 5 prontos, mandar uma mensagem de WhatsApp comum, de um
+celular qualquer, para o número da Câmara. Em segundos tem que acontecer tudo
+isto, e dá para conferir item por item:
+
+1. a mensagem aparece em **Atendimento ao vivo**, na fila;
+2. o atendimento ganha um protocolo no formato `2026-000001`;
+3. o cidadão recebe de volta o menu automático, em mensagens separadas;
+4. escolhendo uma opção, o atendimento vai para o setor daquela opção;
+5. um atendente assume e a IA para de responder sozinha;
+6. a resposta do atendente chega no celular;
+7. a mensagem fica marcada como entregue, e depois como lida.
+
+Se algum desses sete não acontecer, o lugar de olhar é o registro de execuções
+do fluxo **"AV Central de Atendimento - WhatsApp oficial (entrada)"** no n8n:
+desde 16/12 toda falha ali também dispara um aviso por e-mail.
+
 ## Depois dos passos
 
 O primeiro teste de verdade é mandar uma mensagem com foto para o número. O que
