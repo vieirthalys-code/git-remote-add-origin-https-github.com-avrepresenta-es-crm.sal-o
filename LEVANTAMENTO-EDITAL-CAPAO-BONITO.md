@@ -367,3 +367,29 @@ conferir:
 - **A tela no ar é a mesma do repositório**: 87.388 bytes e impressão digital
   `149208cb…` nos dois lugares, com o site respondendo normal (`/` e
   `/despesas` em 200).
+
+### Reconferência item a item, 16/12 à tarde
+
+Refiz a conferência olhando o sistema, não este papel. O que foi verificado
+direto no banco de produção e no código da tela:
+
+| O que o edital pede | O que o sistema tem hoje |
+|---|---|
+| 10 setores, 25 usuários, 3 administradores, 3 supervisores, 20 atendentes | os cinco tetos batem exatamente: 10, 25, 3, 3, 20 |
+| Dois números independentes | a tabela de canais só aceita os slots 1 e 2, e o ensaio 24 prova que o segundo número cai direto no setor dele |
+| Pesquisa por contato, período, atendente, setor, etiqueta, número e situação | os sete filtros existem no banco e aparecem na tela; a busca ainda varre o texto das mensagens |
+| Exportar em Excel, CSV ou PDF | os três botões existem, mais a exportação completa em formato aberto |
+| Painel em tempo real | na fila, em atendimento, pendentes, encerrados hoje, atendentes on-line, tempo médio de atendimento, de espera e de primeira resposta |
+| Relatórios por funcionário e setor | o relatório devolve por atendente e por setor, com os tempos médios |
+| Guardar conversa por toda a vigência | retenção configurada em 60 meses, e **nada apaga por prazo** — não existe rotina de expurgo |
+| Sigilo da Ouvidoria | a regra de sigilo está dentro da consulta de busca, não só na tela: quem não é do setor não acha nem pesquisando |
+
+Estado da Câmara em produção, hoje: os 4 setores no ar, 4 opções de menu, 7
+respostas rápidas, 6 etiquetas, 5 faixas de horário e **2 backups já salvos no
+Drive**.
+
+Dois números estão em zero, e pelo mesmo motivo: **nenhum canal de WhatsApp
+cadastrado** e **nenhum modelo aprovado**. Os dois só se preenchem quando a
+conta da Meta estiver ativa — o canal se cadastra sozinho na primeira mensagem
+que chegar, e os modelos são lidos da Meta depois que ela aprovar. Não é código
+faltando.
