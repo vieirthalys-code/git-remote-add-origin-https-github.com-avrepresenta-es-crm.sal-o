@@ -549,6 +549,10 @@ BEGIN
         RETURN jsonb_build_object('ok', false, 'erro', 'SETOR_NAO_ENCONTRADO');
       END IF;
     END IF;
+    -- Trava por cidadao, a mesma chave da entrada de mensagem e do reabrir, para
+    -- que duas aberturas no mesmo instante nao gerem dois atendimentos.
+    PERFORM pg_advisory_xact_lock(
+      hashtextextended(p_empresa::text || ':' || (p_dados->>'numero'), 0));
     -- ja tem atendimento aberto com esse numero? volta o mesmo, nao duplica
     SELECT * INTO v_tk FROM public.crm_atend_tickets
      WHERE empresa_id = p_empresa AND numero_cliente = p_dados->>'numero'
@@ -688,6 +692,15 @@ BEGIN
     IF v_tk.atendente_id IS NOT NULL AND v_tk.atendente_id <> v_user AND NOT v_manda THEN
       RETURN jsonb_build_object('ok', false, 'erro', 'JA_ESTA_COM_OUTRO_ATENDENTE');
     END IF;
+    -- Trava o proprio atendente antes de contar. Sem ela, se a pessoa clica em
+    -- varios atendimentos da fila no mesmo instante, as chamadas contam todas o
+    -- mesmo numero de "abertos" e passam todas pelo limite - medido: limite de
+    -- 2 e a pessoa ficava com 3. A trava e so por atendente, entao dois
+    -- atendentes diferentes nunca esperam um pelo outro. Cai no fim da
+    -- transacao.
+    PERFORM pg_advisory_xact_lock(
+      hashtextextended(p_empresa::text || ':atendente:' || v_user::text, 0));
+
     SELECT count(*) INTO v_conta FROM public.crm_atend_tickets
      WHERE empresa_id = p_empresa AND atendente_id = v_user AND status = 'EM_ATENDIMENTO';
     IF v_conta >= v_max THEN
@@ -805,6 +818,25 @@ BEGIN
     IF v_tk.status <> 'ENCERRADO' THEN
       RETURN jsonb_build_object('ok', false, 'erro', 'AINDA_ESTA_ABERTO');
     END IF;
+
+    -- Antes isso abria um atendimento novo sem olhar se o cidadao ja tinha um
+    -- aberto. Dois cliques no botao davam dois atendimentos, cada um com seu
+    -- protocolo, para a mesma pessoa - sem precisar de simultaneidade nenhuma.
+    -- Agora: trava por cidadao (a mesma chave que a entrada de mensagem usa,
+    -- para que as duas nunca se cruzem) e, se ja houver um aberto, devolve esse
+    -- em vez de criar outro.
+    PERFORM pg_advisory_xact_lock(
+      hashtextextended(p_empresa::text || ':' || v_tk.numero_cliente, 0));
+    SELECT t.id, t.protocolo INTO v_novo, v_prot
+      FROM public.crm_atend_tickets t
+     WHERE t.empresa_id = p_empresa AND t.numero_cliente = v_tk.numero_cliente
+       AND t.status <> 'ENCERRADO'
+     ORDER BY t.aberto_em DESC LIMIT 1;
+    IF v_novo IS NOT NULL THEN
+      RETURN jsonb_build_object('ok', true, 'ja_existia', true,
+        'ticket_id', v_novo, 'protocolo', v_prot, 'veio_de', v_tk.protocolo);
+    END IF;
+
     v_prot := public.crm_atend_proximo_protocolo(p_empresa);
     INSERT INTO public.crm_atend_tickets
       (empresa_id, protocolo, canal_slot, numero_cliente, nome_cliente, setor_id,
