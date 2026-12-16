@@ -7,6 +7,43 @@ Tudo abre em **Atendimento ao vivo**, dentro do CRM de Vendas. Lá em cima
 ficam as abas: Fila, Meus atendimentos, Buscar, Relatórios, Cadastros e
 Registro. As três últimas só aparecem para administrador e supervisor.
 
+## 0. Antes de chamar a comissão
+
+A Câmara já está montada no sistema: quatro setores (Protocolo e Atendimento,
+Legislativo, Administrativo e Financeiro, e Ouvidoria Municipal sigilosa), o
+menu do primeiro número, horário de segunda a sexta das 8h às 17h, as mensagens
+automáticas, o que a IA pode dizer, seis etiquetas e sete respostas rápidas.
+Isso tudo está em `sql/demonstracao-camara.sql`, e `-desfazer.sql` tira.
+
+Falta uma coisa, e ela depende de login: **as três pessoas da demonstração**.
+Sem elas não dá para mostrar os três papéis nem a restrição entre setores, que
+são os testes 3, 4 e 6.
+
+1. Crie três contas na área de usuários do CRM — uma supervisão e dois
+   atendentes. O sistema não cria conta sozinho de propósito: quem cria login é
+   o CRM, com a senha escolhida por quem vai usar.
+2. Ponha os três e-mails em `sql/demonstracao-equipe.sql` e no
+   `-desfazer.sql` (estão no alto do arquivo, marcados).
+3. Rode o arquivo. Ele põe cada uma na equipe e amarra aos setores assim:
+
+| Pessoa | Papel | Setores | O que isso mostra |
+|---|---|---|---|
+| Supervisão | Supervisor | Protocolo, Legislativo e Administrativo | nem quem manda entra na Ouvidoria |
+| Atendimento do Protocolo | Atendente | só Protocolo | a restrição entre setores |
+| Atendimento da Ouvidoria | Atendente | só Ouvidoria | o único, fora o administrador, que abre aquelas conversas |
+
+Rodar antes de criar as contas não quebra nada: o arquivo avisa quem ainda
+falta e você roda de novo depois.
+
+**Conferido no ensaio, com essas três pessoas:** o atendente da Ouvidoria vê a
+conversa na fila e abre; o atendente do Protocolo não vê e, se tentar abrir,
+leva `SEM_ACESSO_AO_SETOR`; e a supervisão também não vê e também leva a mesma
+recusa.
+
+Uma última: **a exigência de duas etapas já está ligada** nessa empresa. Quem
+for demonstrar precisa ter o aplicativo autenticador configurado antes, senão
+não entra em Cadastros na hora.
+
 ## 1. WhatsApp oficial, dois números, sem QR Code
 
 **Onde:** Cadastros › Números oficiais.
