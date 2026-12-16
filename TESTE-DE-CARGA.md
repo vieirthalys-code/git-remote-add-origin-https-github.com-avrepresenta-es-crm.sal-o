@@ -176,6 +176,13 @@ encerrar).
 caiu. As únicas recusas foram as corretas: "já está com outro atendente" e
 "atendimento encerrado".
 
+A carga inteira foi repetida depois dos cinco consertos, em banco limpo: mesmo
+tempo de antes (1,70 s contra 1,72 s nas 2000 mensagens, p50 de 1,8 ms nos dois)
+— ou seja, as travas não custaram desempenho nenhum —, zero exceções, e as
+quatro garantias de pé: nenhum atendimento dado a dois atendentes comuns, nenhum
+atendente acima do próprio teto, nenhum cidadão com dois atendimentos abertos e
+nenhum protocolo repetido.
+
 Três botões respondem `ACAO_DESCONHECIDA` na tela do atendente — `status`,
 `para_enviar` e `marcar`. Não é defeito: eles existem do lado do robô, não da
 tela. E o `exportar` recusa com `SO_ADMINISTRADOR` para quem é supervisor, que
@@ -225,9 +232,28 @@ O que isso significa na prática:
   atendimento em que ela está esperando resposta na hora, não seria.
 - **O banco não é o limite**, mas tem o seu: aceita 100 conexões e hoje usa 35.
 
-Se um dia precisar de mais, o ajuste é no painel da Cloudfy, no modo de fila e
-no número de executores do n8n — é configuração, não reescrita de código. Não
-mexi porque hoje não é necessário e é mudança de infraestrutura.
+### Como subir esse teto, se um dia precisar
+
+Não dá para fazer daqui: a chave do MCP da Cloudfy só alcança fluxos, execuções
+e credenciais do n8n (`/api/v1/**`), não a configuração da instância. É painel, e
+mexer nisso reinicia o n8n, o que tira o atendimento do ar por alguns segundos —
+por isso não fiz por conta própria.
+
+No painel da Cloudfy, na infraestrutura **THALYSACTIVED**, no serviço n8n:
+
+1. ligar o modo de fila (`EXECUTIONS_MODE=queue`) — o Redis que ele usa já está
+   provisionado nessa mesma infraestrutura;
+2. subir o número de executores (*workers*) para 2 ou 4;
+3. conferir `N8N_CONCURRENCY_PRODUCTION_LIMIT` — se estiver com um número baixo,
+   é ele que está segurando.
+
+Cada executor a mais multiplica o número de mensagens por segundo quase na
+proporção. Depois de mexer, é só me avisar que eu refaço a medição e mostro o
+antes e o depois.
+
+**Para a Câmara de Capão Bonito isso não é necessário.** 150 atendimentos por mês
+dá menos de um por hora útil; o teto atual aguenta mais de mil vezes isso. Faria
+sentido se o mesmo n8n passasse a atender muitos clientes do CRM ao mesmo tempo.
 
 ---
 
