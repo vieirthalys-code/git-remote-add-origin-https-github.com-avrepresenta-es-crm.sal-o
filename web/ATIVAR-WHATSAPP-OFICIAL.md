@@ -1,8 +1,10 @@
 # Ligar o WhatsApp oficial — o que falta, na ordem
 
-O sistema está pronto e provado. O que falta é tudo de painel: quatro coisas
+O sistema está pronto e provado. O que falta é tudo de painel: cinco coisas
 que só quem tem a conta pode fazer, e uma que se faz na própria tela do CRM.
-Está em ordem de dependência: cada passo precisa do anterior.
+Os passos 1 a 6 estão em ordem de dependência — cada um precisa do anterior. O
+passo 7 é de segurança, não depende de nenhum outro e pode ser feito a qualquer
+momento, inclusive hoje.
 
 ## 1. Pagar a conta da Meta
 
@@ -54,9 +56,7 @@ usada no aperto de mão. Depois, em **Campos do webhook**, assinar `messages`.
 
 Esse endereço é o que confere a assinatura de cada chamada. Não use o endereço
 direto do n8n: ele existe, mas não confere assinatura nenhuma — quem souber a
-URL conseguiria injetar mensagem falsa. (Dá para fechar isso também, com uma
-senha de passagem entre a Cloudflare e o n8n. É meia hora de trabalho e eu não
-mexi porque é configuração de segurança e você pediu para avisar antes.)
+URL conseguiria injetar mensagem falsa. O passo 7 fecha essa porta.
 
 ## 5. Cadastrar o número na tela
 
@@ -77,9 +77,61 @@ Depois de aprovados, o CRM lê a lista sozinho toda madrugada. Para não esperar
 a madrugada, basta abrir no n8n o fluxo **"AV Central de Atendimento - Modelos
 aprovados pela Meta"** e clicar em executar.
 
+## 7. Fechar a porta dos fundos do n8n
+
+Hoje a conferência de assinatura acontece na Cloudflare, no endereço do passo 4.
+Só que o endereço direto do n8n continua aberto: quem descobrir aquela URL
+manda uma mensagem falsa como se fosse a Meta, e o sistema abre atendimento e
+responde. Nunca aconteceu, e a URL não está escrita em lugar nenhum público,
+mas é a única fresta que sobrou.
+
+O conserto é uma senha de passagem que só a Cloudflare conhece. A Cloudflare
+passou a mandá-la junto de cada chamada (já está no ar, desde 16/12); falta
+guardá-la nos dois painéis, e aí o n8n passa a exigir.
+
+São dois painéis e a **mesma** palavra nos dois. Ela não deve passar pelo chat,
+nem por e-mail, nem por WhatsApp — é digitada direto no painel, igual a uma
+senha de banco.
+
+**Primeiro, tirar a palavra.** Serve qualquer coisa com 40 letras e números
+embaralhados, sem espaço e sem acento. Se preferir que o computador sorteie, no
+terminal do seu Mac:
+
+```bash
+openssl rand -hex 32
+```
+
+**Painel 1, Cloudflare.** Workers & Pages › **av-agenda-tema** › Settings ›
+Variables and Secrets › *Add*. Tipo **Secret**, nome exatamente:
+
+```
+AV_PONTE
+```
+
+O valor é a palavra sorteada. Salvar e esperar o worker subir de novo (uns
+segundos).
+
+**Painel 2, n8n.** Credentials › *Create credential* › **Header Auth**. Nome da
+credencial: `Ponte da Cloudflare`. Nos dois campos:
+
+```
+x-av-ponte
+```
+
+(esse é o *Header Name*) e, no *Header Value*, a mesma palavra do painel 1.
+
+**Depois me avisa.** Eu ligo a exigência nos dois gatilhos do fluxo de entrada
+e faço a prova na sua frente: chamada pela Cloudflare continua entrando, e
+chamada direta no endereço do n8n passa a voltar como não autorizada. Isso leva
+dois minutos.
+
+Enquanto os dois painéis não estiverem preenchidos, nada muda e nada quebra: a
+Cloudflare simplesmente não manda a palavra, e o n8n não cobra. A ordem é
+proposital — o contrário derrubaria o atendimento.
+
 ---
 
-## Depois dos seis passos
+## Depois dos passos
 
 O primeiro teste de verdade é mandar uma mensagem com foto para o número. O que
 deve acontecer, em ordem: abre atendimento com protocolo, a foto aparece na

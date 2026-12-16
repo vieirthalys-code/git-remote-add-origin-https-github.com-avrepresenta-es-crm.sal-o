@@ -120,6 +120,17 @@ O endereço antigo do n8n continua funcionando como estava. Quem escolhe qual
 dos dois a Meta vai chamar é quem configura o webhook; para conferir a
 assinatura, tem que ser o endereço do site.
 
+**Senha de passagem entre a Cloudflare e o n8n** — como o endereço do n8n
+continua aberto, o worker passou a mandar junto de cada chamada (GET e POST) o
+cabeçalho `x-av-ponte`, com o valor do segredo `AV_PONTE`. Enquanto esse
+segredo não existir no painel, o worker não manda cabeçalho nenhum e tudo
+funciona como antes — essa ordem é de propósito, para não derrubar o
+atendimento. Depois que o mesmo valor estiver guardado nos dois painéis
+(segredo `AV_PONTE` na Cloudflare e uma credencial *Header Auth* `x-av-ponte`
+no n8n), basta exigir essa credencial nos dois gatilhos do fluxo de entrada e a
+chamada direta no endereço do n8n passa a ser recusada. O passo a passo está em
+`web/ATIVAR-WHATSAPP-OFICIAL.md`, passo 7.
+
 **Caminho até o banco** — o navegador chama `POST /api/atendimento` no próprio
 site. Quem responde é o worker Cloudflare `av-agenda-tema`, que confere o
 formato do pedido e repassa para o fluxo n8n
@@ -237,3 +248,6 @@ não atrapalham nada e não são lidas por nenhuma tela antiga.
 - Apontar o webhook da Meta para
   `https://crmvendas.avtecnologias.com.br/api/whatsapp-meta` em vez do endereço
   do n8n, para que a assinatura seja conferida.
+- Guardar a senha de passagem `AV_PONTE` nos dois painéis (Cloudflare e n8n),
+  para fechar o endereço direto do n8n. O worker já manda o cabeçalho desde
+  16/12; falta o valor nos painéis e exigir a credencial nos dois gatilhos.
