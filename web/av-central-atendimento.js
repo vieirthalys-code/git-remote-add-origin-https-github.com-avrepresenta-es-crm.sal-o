@@ -158,13 +158,23 @@ s.textContent = [
 '.av-ct-troca{display:flex;gap:8px;margin:0 0 14px;flex-wrap:wrap}',
 '.av-ct-troca button{border:1px solid rgba(15,23,42,.16);background:transparent;color:inherit;border-radius:999px;padding:7px 15px;font:inherit;cursor:pointer}',
 '.av-ct-troca button.on{background:var(--av-acento,#1f3a68);color:#fff;border-color:transparent}',
-'.av-ct-cartoes{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:0 0 16px}',
+'.av-ct-cartoes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,186px),1fr));gap:12px;margin:0 0 16px}',
+/* No celular, 186px da uma ficha por linha e vira uma coluna comprida. */
+'@media (max-width:560px){.av-ct-cartoes{grid-template-columns:repeat(auto-fit,minmax(min(100%,138px),1fr));gap:8px}}',
 '.av-ct-cartao{border:1px solid rgba(15,23,42,.10);border-radius:14px;padding:12px 14px;background:var(--card,#fff);min-width:0}',
 '.av-ct-cartao small{display:block;opacity:.7;font-size:.74rem;margin-bottom:5px;line-height:1.3}',
 '.av-ct-cartao strong{display:block;font-size:1.26rem;line-height:1.2;overflow-wrap:anywhere}',
 '.av-ct-abas{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid rgba(15,23,42,.12);margin-bottom:16px}',
 '.av-ct-abas button{border:0;background:transparent;color:inherit;font:inherit;padding:9px 14px;cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px}',
 '.av-ct-abas button.on{border-bottom-color:var(--av-acento,#1f3a68);font-weight:600}',
+/* O tema do CRM poe um risco cinza de 2px embaixo de todo botao e arredonda
+   o canto. Em cima das abas isso dava um risco desencontrado sob cada uma e
+   apagava a marca da aba escolhida. */
+'html body .av-ct-raiz .av-ct-abas button{position:relative;border:0 !important;border-radius:0 !important;background:transparent !important;box-shadow:none !important;min-height:0 !important}',
+/* A marca da aba aberta e desenhada por fora da borda, porque a borda e
+   disputada pelo tema. Assim ela aparece sempre. */
+'html body .av-ct-raiz .av-ct-abas button.on{font-weight:600}',
+'html body .av-ct-raiz .av-ct-abas button.on::after{content:"";position:absolute;left:8px;right:8px;bottom:0;height:3px;border-radius:2px 2px 0 0;background:var(--av-acento,#1f3a68)}',
 '.av-ct-corpo{min-height:200px}',
 '.av-ct-duas{display:grid;grid-template-columns:minmax(260px,360px) 1fr;gap:16px;align-items:start}',
 '@media (max-width:900px){.av-ct-duas{grid-template-columns:1fr}}',
@@ -377,32 +387,81 @@ ancora.parentNode.insertBefore(a, ancora.nextSibling);
 function alvo() {
 return q('main') || q('.conteudo') || q('#app') || document.body;
 }
+/* A tela antiga do monitor sao estes pedacos, nunca o <main> inteiro.
+   Antes a busca caia no paragrafo de erro #monitorError, cujo pai E o <main>:
+   dai a Central ia parar FORA do main, comecando no zero da tela, escondida
+   por baixo do menu lateral -- e "esconder a tela antiga" virava esconder a
+   pagina inteira, que o tema recusa com !important. Resultado: tudo torto e
+   as duas telas empilhadas. */
+function pedacosDaAntiga(pai) {
+var achados = [];
+['.monitor-workspace', '.monitor-wrap', '.monitor-lower', '.monitor-metrics',
+ '.monitor-action', '#monitorError'].forEach(function (s) {
+Array.prototype.slice.call(pai.querySelectorAll(s)).forEach(function (n) {
+if (n && achados.indexOf(n) < 0) achados.push(n);
+});
+});
+return achados;
+}
+/* O tema do CRM escreve display com !important, entao esconder sem forca nao
+   surtia efeito nenhum. */
+function aparecer(n, sim) {
+if (!n || !n.style) return;
+if (sim) n.style.removeProperty('display');
+else n.style.setProperty('display', 'none', 'important');
+}
+/* O menu lateral continuava aceso em "Atendimento ao vivo" mesmo com a
+   Central na tela, porque as duas moram no mesmo endereco. Quem clicou em
+   Central de Atendimento tem que ver Central de Atendimento aceso. */
+function marcarMenu(central) {
+var c = q('a.nav[data-page="central"]');
+var m = q('a.nav[data-page="monitor"]');
+function liga(n, sim) {
+if (!n || !n.classList) return;
+if (sim) { n.classList.add('active'); n.setAttribute('aria-current', 'page'); }
+else { n.classList.remove('active'); n.removeAttribute('aria-current'); }
+}
+liga(c, central); liga(m, !central);
+}
 function montar() {
 if (document.getElementById('av-central')) return;
 var pai = alvo();
-var antigo = pai.querySelector('.monitor, .monitor-wrap, #monitorError');
-var caixaAntiga = antigo ? (antigo.closest('section') || antigo.parentNode) : null;
+var antigos = pedacosDaAntiga(pai);
+var temAntiga = antigos.length > 0;
 
 var troca = el('div', 'av-ct-troca av-ct-naoimprime');
 troca.innerHTML = '<button type="button" data-v="central">Central de Atendimento</button>'
-+ (caixaAntiga ? '<button type="button" data-v="antiga">Visão antiga</button>' : '');
++ (temAntiga ? '<button type="button" data-v="antiga">Vis\u00e3o antiga</button>' : '');
 
 var raiz = el('section', 'av-ct-raiz'); raiz.id = 'av-central';
 raiz.innerHTML = '<div class="av-ct-cartoes av-ct-naoimprime" id="av-ct-painel"></div>'
 + '<nav class="av-ct-abas av-ct-naoimprime" id="av-ct-abas"></nav>'
-+ '<div class="av-ct-corpo" id="av-ct-corpo"><p class="av-ct-vazio">Carregando a central…</p></div>';
++ '<div class="av-ct-corpo" id="av-ct-corpo"><p class="av-ct-vazio">Carregando a central\u2026</p></div>';
 
-if (caixaAntiga && caixaAntiga.parentNode) {
-caixaAntiga.parentNode.insertBefore(troca, caixaAntiga);
-caixaAntiga.parentNode.insertBefore(raiz, caixaAntiga);
-} else {
-pai.insertBefore(troca, pai.firstChild);
+/* A Central entra DENTRO do <main>, logo depois do cabecalho da pagina, para
+   herdar a margem que afasta o conteudo do menu lateral. */
+var cab = pai.querySelector('.monitor-header, .page-header, .crm-page-header');
+var ponto = (cab && cab.parentNode === pai) ? cab.nextSibling : pai.firstChild;
+pai.insertBefore(troca, ponto);
 pai.insertBefore(raiz, troca.nextSibling);
-}
+
+/* O titulo da pagina continua dizendo "Atendimento ao vivo" enquanto quem
+   esta na tela e a Central. Troca enquanto ela esta aberta, e devolve na
+   visao antiga. */
+var tit = pai.querySelector('.monitor-header h1');
+var titVelho = tit ? tit.textContent : '';
+var sub = pai.querySelector('.monitor-header p');
+var subVelho = sub ? sub.textContent : '';
+
 function ver(qual) {
 E.aberta = (qual === 'central');
 raiz.style.display = E.aberta ? '' : 'none';
-if (caixaAntiga) caixaAntiga.style.display = E.aberta ? 'none' : '';
+troca.style.display = '';
+antigos.forEach(function (n) { aparecer(n, !E.aberta); });
+marcarMenu(E.aberta);
+if (tit) tit.textContent = E.aberta ? 'Central de Atendimento' : titVelho;
+if (sub) sub.textContent = E.aberta
+? 'Fila, atendimentos, busca e relat\u00f3rios num lugar s\u00f3.' : subVelho;
 qa('.av-ct-troca button').forEach(function (b) {
 b.className = b.getAttribute('data-v') === qual ? 'on' : '';
 });
@@ -412,9 +471,10 @@ troca.addEventListener('click', function (ev) {
 var v = ev.target.getAttribute && ev.target.getAttribute('data-v');
 if (v) ver(v);
 });
-var pedeCentral = /[?&]central=1/.test(location.search) || !caixaAntiga;
+var pedeCentral = /[?&]central=1/.test(location.search) || !temAntiga;
 ver(pedeCentral ? 'central' : 'antiga');
 }
+
 var ABAS = [
 { k: 'fila', t: 'Fila' },
 { k: 'meus', t: 'Meus atendimentos' },
@@ -431,7 +491,12 @@ if (a.k === 'cadastros') return true;  /* quem nao e gestor ve so Duas etapas */
 if (a.k === 'registro' || a.k === 'relatorio') return gestor();
 return true;
 }).map(function (a) {
-return '<button type="button" data-a="' + a.k + '" class="' + (E.aba === a.k ? 'on' : '') + '">' + esc(a.t) + '</button>';
+/* aria-pressed diz qual aba esta aberta para quem usa leitor de tela, e
+   tira essas abas da regra do tema que pintava um risco cinza embaixo de
+   cada uma e apagava a marca da aba escolhida. */
+var aberta = E.aba === a.k;
+return '<button type="button" data-a="' + a.k + '" aria-pressed="' + (aberta ? 'true' : 'false')
++ '" class="' + (aberta ? 'on' : '') + '">' + esc(a.t) + '</button>';
 }).join('');
 if (!n.__ligado) {
 n.__ligado = true;
