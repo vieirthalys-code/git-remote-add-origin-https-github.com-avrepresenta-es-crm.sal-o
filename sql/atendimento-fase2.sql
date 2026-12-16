@@ -694,11 +694,22 @@ BEGIN
       RETURN jsonb_build_object('ok', false, 'erro', 'LIMITE_SIMULTANEOS',
         'limite', v_max, 'abertos', v_conta);
     END IF;
+    -- A conferencia de "ja esta com outro" acima foi feita em cima da leitura
+    -- do comeco da funcao, que nao tranca a linha. Se dois atendentes clicam no
+    -- mesmo atendimento no mesmo instante, os dois passam por ela. Por isso a
+    -- condicao vai tambem aqui dentro do UPDATE: o banco faz o segundo esperar
+    -- o primeiro e reavaliar a linha ja atualizada, e aquele que chegou depois
+    -- nao leva o atendimento.
     UPDATE public.crm_atend_tickets
        SET atendente_id = v_user, status = 'EM_ATENDIMENTO',
            assumido_em = coalesce(assumido_em, now()),
            ia_ativa = false, ultima_atividade_em = now()
-     WHERE id = v_tk.id;
+     WHERE id = v_tk.id
+       AND status <> 'ENCERRADO'
+       AND (atendente_id IS NULL OR atendente_id = v_user OR v_manda);
+    IF NOT FOUND THEN
+      RETURN jsonb_build_object('ok', false, 'erro', 'JA_ESTA_COM_OUTRO_ATENDENTE');
+    END IF;
     INSERT INTO public.crm_atend_auditoria (empresa_id, usuario_id, usuario_email, acao, alvo_tipo, alvo_id, detalhe)
     VALUES (p_empresa, v_user, v_email, 'ATENDIMENTO_ASSUMIDO', 'ticket', v_tk.id::text,
             jsonb_build_object('protocolo', v_tk.protocolo));

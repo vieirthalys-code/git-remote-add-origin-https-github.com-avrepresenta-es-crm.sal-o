@@ -192,6 +192,14 @@ BEGIN
     END IF;
     v_txt := btrim(coalesce(p_dados->>'texto', ''));
 
+    -- Trava por cidadao. Duas mensagens do mesmo numero no mesmo instante
+    -- (acontece quando a pessoa manda tudo de uma vez) passariam as duas pela
+    -- conferencia de "ja tem atendimento aberto" e abririam dois. Com a trava,
+    -- a segunda espera a primeira terminar e cai no atendimento que ja existe.
+    -- E por transacao: cai sozinha no fim, nao precisa destravar.
+    PERFORM pg_advisory_xact_lock(
+      hashtextextended(v_can.empresa_id::text || ':' || v_num, 0));
+
     SELECT * INTO v_cfg FROM public.crm_atend_config WHERE empresa_id = v_can.empresa_id;
 
     SELECT * INTO v_tk FROM public.crm_atend_tickets
