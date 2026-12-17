@@ -44,7 +44,7 @@ BEGIN
             AND cp.preco_promocional < p.preco_venda
             AND (cp.promo_inicio IS NULL OR cp.promo_inicio <= now())
             AND (cp.promo_fim    IS NULL OR cp.promo_fim    >  now())) AS em_promocao
-      FROM public.crm_catalogo_produtos cp
+      FROM public.crm_catalogo_itens cp
       JOIN public.crm_estoque_produtos p
         ON p.id = cp.produto_id AND p.empresa_id = cp.empresa_id
      WHERE cp.empresa_id = v_empresa
@@ -100,7 +100,7 @@ BEGIN
 
   SELECT COALESCE(jsonb_agg(DISTINCT c ORDER BY c), '[]'::jsonb) INTO v_cats
     FROM (SELECT p.categoria AS c
-            FROM public.crm_catalogo_produtos cp
+            FROM public.crm_catalogo_itens cp
             JOIN public.crm_estoque_produtos p ON p.id = cp.produto_id AND p.empresa_id = cp.empresa_id
            WHERE cp.empresa_id = v_empresa AND cp.publicar = TRUE AND BTRIM(COALESCE(p.categoria,'')) <> '') q;
 

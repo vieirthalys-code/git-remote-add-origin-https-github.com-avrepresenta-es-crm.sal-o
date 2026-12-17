@@ -64,7 +64,7 @@ BEGIN
             AND (cp.promo_fim    IS NULL OR cp.promo_fim    >  now())) AS em_promocao,
            cp.preco_promocional
       INTO v_prod
-      FROM public.crm_catalogo_produtos cp
+      FROM public.crm_catalogo_itens cp
       JOIN public.crm_estoque_produtos p
         ON p.id = cp.produto_id AND p.empresa_id = cp.empresa_id
      WHERE cp.empresa_id = v_empresa
