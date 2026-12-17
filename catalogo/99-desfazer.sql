@@ -19,7 +19,7 @@
 -- ---------------------------------------------------------------------
 -- 2. Apagar o papel de acesso do site
 -- ---------------------------------------------------------------------
--- DROP ROLE IF EXISTS crm_catalogo_site;
+-- DROP ROLE IF EXISTS crm_catalogo_site;   -- criado como NOLOGIN; a senha foi posta pelo painel
 
 -- ---------------------------------------------------------------------
 -- 3. Apagar as funções (o CRM não usa nenhuma delas)

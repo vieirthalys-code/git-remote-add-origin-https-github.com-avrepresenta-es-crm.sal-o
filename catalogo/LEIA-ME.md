@@ -17,6 +17,49 @@ Não tem pagamento e não tem login de cliente.
 | `site/fonte/` | O código do site |
 | `site/teste/` | Banco de mentira, servidor local e os 18 testes de navegador |
 
+## Os dois passos que só você pode dar
+
+O papel `crm_catalogo_site` já existe no banco, com as permissões prontas e
+**sem senha de login** — de propósito: senha não passa por aqui.
+
+1. No painel do Cloudfy, no SQL do Postgres:
+
+   ```sql
+   ALTER ROLE crm_catalogo_site LOGIN PASSWORD 'a-senha-que-voce-escolher';
+   ```
+
+2. No painel da Cloudflare, no worker `av-catalogo-360`, em *Variables and
+   Secrets* → *Add* → **Secret** (nunca "Text"), com o nome `BANCO_URL` e o
+   valor:
+
+   ```
+   postgres://crm_catalogo_site:A-SENHA@possessivebull-postgres.cloudfy.live:8000/db
+   ```
+
+   Se a senha tiver `@`, `:`, `/` ou `#`, troque esses caracteres pelo código
+   `%40`, `%3A`, `%2F` e `%23`, ou escolha uma senha só com letras e números.
+
+Assim que o secret entrar, o catálogo passa a mostrar os produtos sozinho, sem
+precisar publicar nada de novo.
+
+### O que esse papel pode e não pode
+
+Medido no banco de produção, não no papel:
+
+| | |
+| --- | --- |
+| É superusuário | não |
+| Tabelas da aplicação que enxerga | nenhuma |
+| Funções que pode chamar | 3 |
+| Limite de conexões | 25 |
+| Tempo máximo por consulta | 8 s |
+
+Ele enxerga só as duas views de estatística que a extensão `pg_stat_statements`
+abre para todo mundo no banco (`pg_stat_statements` e `pg_stat_statements_info`).
+Não têm dado de cliente, e o texto das consultas de outros usuários vem
+mascarado. Se quiser fechar nem isso, dá para pôr as três funções num schema
+só delas e tirar o `USAGE` no `public` — é só pedir.
+
 ## Como o site conversa com o banco
 
 O site **não passa pelo n8n**. Ele fala direto com o Postgres do Cloudfy por
