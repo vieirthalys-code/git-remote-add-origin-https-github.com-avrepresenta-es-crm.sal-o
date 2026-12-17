@@ -26,13 +26,36 @@ const LINHAS = [
     preco_venda:"150.00", quantidade:4, quantidade_disponivel:4, variacoes:[],
     catalogo:{ tipo:"Produto", status:"Ativo", descricao:"", imagens:[], variacoes:[] } }
 ];
+const SEM_LOJA = new URLSearchParams(location.search).get("loja") === "nova";
+let LOJA = SEM_LOJA ? null : {
+  slug:"loja-de-teste", publicado:true, titulo:"Loja de Teste",
+  chamada:"Escolha e finalize pelo WhatsApp.", descricao:"Somos uma loja de bairro.",
+  politica_trocas:"Troca em 7 dias.", logo:"", banner:"",
+  cores:{ tinta:"#20201e", fundo:"#f6f5f2", destaque:"#2b6e93" }
+};
+const responder = (o) => new Response(JSON.stringify(o), { status:200, headers:{ "content-type":"application/json" } });
 window.fetch = async (url, opt) => {
   const corpo = JSON.parse(opt.body);
   window.__envios.push(corpo);
   if (corpo.acao === "catalogo_publico" || corpo.acao === "listar")
-    return new Response(JSON.stringify({ ok:true, produtos:LINHAS, total_paginas:1, total_produtos:LINHAS.length }),
-      { status:200, headers:{ "content-type":"application/json" } });
-  return new Response(JSON.stringify({ ok:true }), { status:200, headers:{ "content-type":"application/json" } });
+    return responder({ ok:true, produtos:LINHAS, total_paginas:1, total_produtos:LINHAS.length });
+  if (corpo.acao === "loja_ler")
+    return responder({ ok:true, existe:Boolean(LOJA), pode_editar:window.__podeEditar !== false,
+      loja: LOJA || { slug:"", publicado:false, titulo:"", chamada:"", descricao:"",
+                      politica_trocas:"", logo:"", banner:"",
+                      cores:{ tinta:"#20201e", fundo:"#f6f5f2", destaque:"#2b6e93" } },
+      whatsapp: "5511999999999" });
+  if (corpo.acao === "loja_salvar") {
+    const antes = Boolean(LOJA);
+    LOJA = { slug: antes ? LOJA.slug : (corpo.slug || ""), publicado:corpo.publicado,
+             titulo:corpo.titulo, chamada:corpo.chamada, descricao:corpo.descricao,
+             politica_trocas:corpo.politica_trocas, logo:corpo.logo, banner:corpo.banner,
+             cores:corpo.cores };
+    return responder({ ok:true, existe:true, pode_editar:true,
+      mensagem: antes ? "Ajustes da loja salvos." : "Loja criada no site.",
+      loja: LOJA, whatsapp: "5511999999999" });
+  }
+  return responder({ ok:true });
 };
 </script>`;
 

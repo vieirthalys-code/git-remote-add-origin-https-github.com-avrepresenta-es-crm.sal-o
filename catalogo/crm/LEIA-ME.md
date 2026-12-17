@@ -2,7 +2,8 @@
 
 A página **Produtos e serviços** do CRM ganhou uma seção **"No catálogo do
 site"** no cadastro de cada produto, um sinal na lista dizendo quem está
-no site e quem não está, e **dois botões de edição rápida** em cada item.
+no site e quem não está, **dois botões de edição rápida** em cada item e,
+no alto da página, o botão **Minha loja no site**.
 
 Nada disso é um cadastro à parte. Tudo mora no mesmo campo `catalogo` do
 produto, numa chave `site`, e vai junto no mesmo "Salvar" de sempre. Preço e
@@ -43,6 +44,37 @@ Esse desvio existe porque a página do CRM conhece a **empresa**, não o apelido
 da loja no site; quem traduz um no outro é o worker do catálogo, pela
 amarração `EMPRESAS_DAS_LOJAS`. Loja com domínio próprio cai no domínio dela.
 
+## A tela da loja
+
+O botão **Minha loja no site**, no alto da página, abre tudo o que é da loja
+inteira e não de um produto:
+
+- **Mostrar a loja no site** — desmarcado, a vitrine some.
+- **Endereço da loja** — o apelido que vira o link. Em loja que já existe ele
+  é só de leitura, e a tela mostra o endereço inteiro embaixo, do jeito que
+  se manda para a cliente. Em loja nova dá para escolher, com aviso de que
+  depois não muda.
+- **Nome da loja** e **Frase de abertura** — o que aparece no topo do site.
+- **Sobre a loja** e **Trocas e devoluções** — os dois textos do rodapé.
+- **Logo** e **Banner** — escolhe a imagem do computador; a própria página
+  encolhe antes de mandar (320 px o logo, 1400 px o banner), igual à foto do
+  produto. Tem **Tirar** para voltar a ficar sem.
+- **Cores** — letra, fundo e destaque, com um pedaço de vitrine de mentira ao
+  lado que muda na hora, para a pessoa ver antes de salvar.
+- **WhatsApp dos pedidos** — não se digita aqui. Vem do número ligado na
+  Central de Atendimento; se não houver número, a tela avisa que a sacola
+  fica guardada e ninguém consegue finalizar.
+
+Quem não é administrador vê a tela, mas sem o botão de salvar.
+
+Do lado do banco quem atende é `crm_catalogo_loja_api` (arquivo
+`catalogo/06-loja-no-crm.sql`), com as ações `loja_ler` e `loja_salvar`, e
+`crm_estoque_escalavel_api` passa essas duas para ela (arquivo
+`catalogo/07-desvio-da-loja.sql`, e o `-desfazer` para voltar atrás). O
+`whatsapp` nunca é escrito por aí. O endereço só pode ser escolhido na
+criação, não pode repetir o de outra loja e não pode ser uma palavra
+reservada do site.
+
 ## Como o arquivo é alterado
 
 O `av-fix-catalogo.js` (75 KB) **não é reescrito**. O worker `av-agenda-tema`
@@ -66,6 +98,7 @@ node montar-teste.mjs   # monta a página de teste
 python3 -m http.server 8799 --bind 127.0.0.1 &
 node verificar.mjs      # 33 conferências no navegador (a seção do cadastro)
 node edicao-rapida.mjs  # 57 conferências no navegador (os dois botões)
+node loja.mjs           # 54 conferências no navegador (a tela da loja)
 node gerar.mjs          # escreve novo-trecho.txt e mostra a impressão digital
 ```
 
@@ -98,3 +131,14 @@ pedido com um produto de verdade da Fashion Kids, respondeu 302 para
 `fashionkids.catalogo.avtecnologias.com.br/produto/<id>`. A peça em si ainda
 abre o recado "Catálogo fora do ar por um instante" porque falta guardar o
 `BANCO_URL` no painel — é o único passo que não é meu.
+
+Em 17/12/2026, com a tela da loja publicada: o arquivo que o CRM serve é
+**byte a byte** o mesmo que passou nas 144 conferências
+(`sha256 cd6e5326…`), com o cabeçalho `x-av-remendo: catalogo-precos-v1`
+— as oito âncoras casaram. No CRM de verdade, logado, o botão **Minha loja
+no site** abriu com os dados reais da AV (endereço `av-representacoes`, nome,
+frase de abertura, texto do rodapé, as três cores e o recado de que o
+WhatsApp vem da Central), sem nenhum erro de JavaScript. Salvando sem mexer
+em nada, a tela disse "Salvou" e a linha no banco ficou igual — só o
+`atualizado_em` andou (02:00 → 15:07). A linha da Fashion Kids não foi
+tocada.

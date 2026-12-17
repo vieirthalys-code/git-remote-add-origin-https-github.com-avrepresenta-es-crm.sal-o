@@ -33,6 +33,10 @@ Pelo caminho (`/apelido-da-loja`) também continua funcionando sempre.
 | `01-base.sql` | As quatro tabelas do catálogo |
 | `02-funcoes-site.sql` | `crm_catalogo_conferir` e `crm_catalogo_intencao_criar` |
 | `03-funcao-vitrine.sql` | `crm_catalogo_publico` e `crm_catalogo_reservado` |
+| `04-site-no-cadastro.sql` | O ajuste do site dentro do cadastro do produto |
+| `05-whatsapp-do-crm.sql` | O número da sacola, lido da Central de Atendimento |
+| `06-loja-no-crm.sql` | `crm_catalogo_loja_api`: ler e salvar os ajustes da loja |
+| `07-desvio-da-loja.sql` | Faz `crm_estoque_escalavel_api` passar `loja_ler` e `loja_salvar` adiante (o `-desfazer` volta atrás) |
 | `99-desfazer.sql` | Roteiro para desfazer tudo, na ordem inversa |
 | `site/fonte/` | O código do site |
 | `site/teste/` | Banco de mentira, servidor local e os 39 testes de navegador |

@@ -358,6 +358,423 @@ const AJUDANTES = `
     }
 
 
+
+    /* ===== AV: ajustes da loja no site =====
+       Uma tela so para o que e da loja inteira, nao de um produto: nome,
+       frase de abertura, textos, logo, banner e as tres cores. Entra e sai
+       pelas acoes loja_ler e loja_salvar, que o servidor so deixa o
+       administrador gravar. O numero de WhatsApp nao esta aqui de proposito:
+       ele vem do canal da Central de Atendimento. */
+    const AV_LOJA_PADRAO = { tinta: "#20201e", fundo: "#f6f5f2", destaque: "#2b6e93" };
+    let avLojaDados = null;
+    let avLojaLogo = "";
+    let avLojaBanner = "";
+
+    function avLojaBotao() {
+        const barra = document.querySelector(".topbar-actions");
+        if (!barra || document.getElementById("av-loja-abrir")) return;
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "secondary";
+        b.id = "av-loja-abrir";
+        b.textContent = "Minha loja no site";
+        b.addEventListener("click", function () { avLojaAbrir(); });
+        barra.insertBefore(b, barra.firstChild);
+    }
+
+    function avLojaCaixa() {
+        let m = document.getElementById("av-loja-modal");
+        if (m) return m;
+        m = document.createElement("div");
+        m.className = "modal";
+        m.id = "av-loja-modal";
+        m.setAttribute("role", "dialog");
+        m.setAttribute("aria-modal", "true");
+        m.setAttribute("aria-hidden", "true");
+        m.innerHTML =
+            '<style>' +
+            '#av-loja-modal .modal-card{max-width:760px}' +
+            '#av-loja-modal label.av-l{display:flex;flex-direction:column;gap:5px;font-size:13px;color:#4a4943;text-transform:none;letter-spacing:normal;margin:0}' +
+            '#av-loja-modal label.av-l input[type=text],#av-loja-modal label.av-l textarea{width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid #d6d4cc;border-radius:7px;font:inherit;font-size:14px;background:#fff}' +
+            '#av-loja-modal textarea{min-height:84px;resize:vertical}' +
+            '#av-loja-modal .av-linha{display:flex;align-items:center;gap:8px;font-size:14px;cursor:pointer;margin:0;text-transform:none;letter-spacing:normal}' +
+            '#av-loja-modal .av-linha input{width:18px;height:18px;margin:0;accent-color:#2b6e93}' +
+            '#av-loja-modal .av-grade{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:13px}' +
+            '#av-loja-modal .av-bloco{border-top:1px solid #e9e8e2;margin-top:15px;padding-top:14px;display:flex;flex-direction:column;gap:12px}' +
+            '#av-loja-modal .av-titulo{font-size:13px;font-weight:600;color:#20201e;margin:0}' +
+            '#av-loja-modal .av-dica{margin:0;font-size:12.5px;color:#5b5a55}' +
+            '#av-loja-modal .av-foto{display:flex;align-items:center;gap:12px;flex-wrap:wrap}' +
+            '#av-loja-modal .av-foto .av-mostra{width:84px;height:56px;border:1px solid #e2e1db;border-radius:8px;background:#faf9f6 center/contain no-repeat;flex:0 0 auto}' +
+            '#av-loja-modal .av-cores{display:flex;gap:16px;flex-wrap:wrap}' +
+            '#av-loja-modal .av-cor{display:flex;flex-direction:column;gap:5px;font-size:12.5px;color:#4a4943}' +
+            '#av-loja-modal .av-cor input{width:54px;height:34px;padding:2px;border:1px solid #d6d4cc;border-radius:7px;background:#fff}' +
+            '#av-loja-modal .av-ensaio{border:1px solid #e2e1db;border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:9px}' +
+            '#av-loja-modal .av-ensaio .av-bolinha{display:inline-block;padding:4px 12px;border-radius:999px;font-size:12.5px}' +
+            '</style>' +
+            '<div class="modal-card">' +
+              '<div class="modal-head">' +
+                '<h2>Minha loja no site</h2>' +
+                '<button class="secondary" type="button" id="av-loja-x" aria-label="Fechar">Fechar</button>' +
+              '</div>' +
+              '<div class="modal-body" id="av-loja-corpo"></div>' +
+              '<div class="modal-actions">' +
+                '<button class="secondary" type="button" id="av-loja-cancelar">Cancelar</button>' +
+                '<button class="primary" type="button" id="av-loja-salvar">Salvar</button>' +
+              '</div>' +
+            '</div>';
+        document.body.appendChild(m);
+        m.querySelector("#av-loja-x").addEventListener("click", avLojaFechar);
+        m.querySelector("#av-loja-cancelar").addEventListener("click", avLojaFechar);
+        m.querySelector("#av-loja-salvar").addEventListener("click", avLojaSalvar);
+        m.addEventListener("click", function (e) { if (e.target === m) avLojaFechar(); });
+        return m;
+    }
+
+    function avLojaFechar() {
+        const m = document.getElementById("av-loja-modal");
+        if (!m) return;
+        m.classList.remove("open");
+        /* A regra que abre o modal vem de fora deste arquivo; mandar no
+           proprio elemento garante que abre e fecha de qualquer jeito. */
+        m.style.display = "none";
+        m.setAttribute("aria-hidden", "true");
+        document.body.style.overflow = "";
+    }
+
+    function avLojaCampo(id, rotulo, dica, area) {
+        const l = document.createElement("label");
+        l.className = "av-l";
+        const t = document.createElement("span");
+        t.textContent = rotulo;
+        l.appendChild(t);
+        const c = document.createElement(area ? "textarea" : "input");
+        if (!area) c.type = "text";
+        c.id = "av-loja-" + id;
+        l.appendChild(c);
+        if (dica) {
+            const p = document.createElement("p");
+            p.className = "av-dica";
+            p.textContent = dica;
+            l.appendChild(p);
+        }
+        return l;
+    }
+
+    function avLojaFoto(qual, rotulo, dica, largura) {
+        const bloco = document.createElement("div");
+        bloco.className = "av-foto";
+        const mostra = document.createElement("div");
+        mostra.className = "av-mostra";
+        mostra.id = "av-loja-" + qual + "-mostra";
+        const lado = document.createElement("div");
+        lado.style.cssText = "display:flex;flex-direction:column;gap:5px;min-width:0";
+        const nome = document.createElement("div");
+        nome.textContent = rotulo;
+        nome.style.cssText = "font-size:13px;font-weight:600;color:#20201e";
+        const p = document.createElement("p");
+        p.className = "av-dica";
+        p.textContent = dica;
+        const botoes = document.createElement("div");
+        botoes.style.cssText = "display:flex;gap:8px;flex-wrap:wrap";
+        const arq = document.createElement("input");
+        arq.type = "file";
+        arq.accept = "image/*";
+        arq.id = "av-loja-" + qual + "-arquivo";
+        arq.style.display = "none";
+        const escolher = document.createElement("button");
+        escolher.type = "button";
+        escolher.className = "secondary";
+        escolher.textContent = "Escolher imagem";
+        escolher.style.cssText = "min-height:32px;padding:4px 11px;font-size:13px;width:auto";
+        escolher.addEventListener("click", function () { arq.click(); });
+        const tirar = document.createElement("button");
+        tirar.type = "button";
+        tirar.className = "danger";
+        tirar.id = "av-loja-" + qual + "-tirar";
+        tirar.textContent = "Tirar";
+        tirar.style.cssText = "min-height:32px;padding:4px 11px;font-size:13px;width:auto";
+        tirar.addEventListener("click", function () {
+            if (qual === "logo") avLojaLogo = ""; else avLojaBanner = "";
+            avLojaMostrarFotos();
+        });
+        arq.addEventListener("change", async function () {
+            const f = arq.files && arq.files[0];
+            arq.value = "";
+            if (!f) return;
+            try {
+                const d = await resizeImage(f, largura, 0.8);
+                if (qual === "logo") avLojaLogo = d; else avLojaBanner = d;
+                avLojaMostrarFotos();
+            } catch (e) {
+                showToast("Não consegui ler essa imagem. Tente outra.");
+            }
+        });
+        botoes.appendChild(escolher);
+        botoes.appendChild(tirar);
+        botoes.appendChild(arq);
+        lado.appendChild(nome);
+        lado.appendChild(p);
+        lado.appendChild(botoes);
+        bloco.appendChild(mostra);
+        bloco.appendChild(lado);
+        return bloco;
+    }
+
+    function avLojaMostrarFotos() {
+        const pares = [["logo", avLojaLogo], ["banner", avLojaBanner]];
+        pares.forEach(function (par) {
+            const m = document.getElementById("av-loja-" + par[0] + "-mostra");
+            const t = document.getElementById("av-loja-" + par[0] + "-tirar");
+            if (m) m.style.backgroundImage = par[1] ? 'url("' + par[1] + '")' : "none";
+            if (t) t.disabled = !par[1];
+        });
+    }
+
+    function avLojaCor(id, rotulo) {
+        const l = document.createElement("label");
+        l.className = "av-cor";
+        const t = document.createElement("span");
+        t.textContent = rotulo;
+        const i = document.createElement("input");
+        i.type = "color";
+        i.id = "av-loja-" + id;
+        i.addEventListener("input", avLojaEnsaiar);
+        l.appendChild(t);
+        l.appendChild(i);
+        return l;
+    }
+
+    function avLojaEnsaiar() {
+        const caixa = document.getElementById("av-loja-ensaio");
+        if (!caixa) return;
+        const ler = function (id) {
+            const c = document.getElementById("av-loja-" + id);
+            return (c && c.value) || AV_LOJA_PADRAO[id];
+        };
+        const tinta = ler("tinta"), fundo = ler("fundo"), destaque = ler("destaque");
+        caixa.style.background = fundo;
+        caixa.style.color = tinta;
+        const nome = caixa.querySelector(".av-ensaio-nome");
+        const selo = caixa.querySelector(".av-bolinha");
+        const texto = caixa.querySelector(".av-ensaio-texto");
+        const titulo = document.getElementById("av-loja-titulo");
+        if (nome) nome.textContent = (titulo && titulo.value.trim()) || "Sua loja";
+        if (texto) texto.style.color = tinta;
+        if (selo) { selo.style.background = destaque; selo.style.color = fundo; }
+    }
+
+    function avLojaMontar() {
+        const corpo = document.getElementById("av-loja-corpo");
+        if (!corpo) return;
+        corpo.innerHTML = "";
+
+        const topo = document.createElement("div");
+        topo.className = "av-bloco";
+        topo.style.borderTop = "0";
+        topo.style.marginTop = "0";
+        topo.style.paddingTop = "0";
+        const liga = document.createElement("label");
+        liga.className = "av-linha";
+        const cb = document.createElement("input");
+        cb.type = "checkbox";
+        cb.id = "av-loja-publicado";
+        const cbt = document.createElement("span");
+        cbt.textContent = "Mostrar a loja no site";
+        liga.appendChild(cb);
+        liga.appendChild(cbt);
+        const end = document.createElement("p");
+        end.className = "av-dica";
+        end.id = "av-loja-endereco-recado";
+        topo.appendChild(liga);
+        topo.appendChild(avLojaCampo("endereco", "Endereço da loja", "", false));
+        topo.appendChild(end);
+        topo.appendChild(avLojaCampo("titulo", "Nome da loja", "É o que aparece no topo do site.", false));
+        topo.appendChild(avLojaCampo("chamada", "Frase de abertura", "Uma linha curta embaixo do nome.", false));
+        corpo.appendChild(topo);
+
+        const textos = document.createElement("div");
+        textos.className = "av-bloco";
+        const t1 = document.createElement("p");
+        t1.className = "av-titulo";
+        t1.textContent = "Textos da loja";
+        textos.appendChild(t1);
+        textos.appendChild(avLojaCampo("descricao", "Sobre a loja", "Aparece no rodapé, em \\"A loja\\". Quem é você e o que vende.", true));
+        textos.appendChild(avLojaCampo("politica_trocas", "Trocas e devoluções", "Aparece no rodapé, em \\"Trocas\\". Prazo e condições.", true));
+        corpo.appendChild(textos);
+
+        const fotos = document.createElement("div");
+        fotos.className = "av-bloco";
+        const t2 = document.createElement("p");
+        t2.className = "av-titulo";
+        t2.textContent = "Imagens";
+        fotos.appendChild(t2);
+        fotos.appendChild(avLojaFoto("logo", "Logo", "Quadradinha, ao lado do nome da loja.", 320));
+        fotos.appendChild(avLojaFoto("banner", "Banner", "Faixa larga no alto da vitrine.", 1400));
+        corpo.appendChild(fotos);
+
+        const cores = document.createElement("div");
+        cores.className = "av-bloco";
+        const t3 = document.createElement("p");
+        t3.className = "av-titulo";
+        t3.textContent = "Cores";
+        const linha = document.createElement("div");
+        linha.className = "av-cores";
+        linha.appendChild(avLojaCor("tinta", "Letra"));
+        linha.appendChild(avLojaCor("fundo", "Fundo"));
+        linha.appendChild(avLojaCor("destaque", "Destaque"));
+        const ensaio = document.createElement("div");
+        ensaio.className = "av-ensaio";
+        ensaio.id = "av-loja-ensaio";
+        ensaio.innerHTML =
+            '<strong class="av-ensaio-nome" style="font-size:15px">Sua loja</strong>' +
+            '<span class="av-ensaio-texto" style="font-size:13px">Assim ficam as cores na vitrine.</span>' +
+            '<span><span class="av-bolinha">Novidade</span></span>';
+        cores.appendChild(t3);
+        cores.appendChild(linha);
+        cores.appendChild(ensaio);
+        corpo.appendChild(cores);
+
+        const zap = document.createElement("div");
+        zap.className = "av-bloco";
+        const t4 = document.createElement("p");
+        t4.className = "av-titulo";
+        t4.textContent = "WhatsApp dos pedidos";
+        const p4 = document.createElement("p");
+        p4.className = "av-dica";
+        p4.id = "av-loja-whatsapp";
+        zap.appendChild(t4);
+        zap.appendChild(p4);
+        corpo.appendChild(zap);
+
+        const titulo = document.getElementById("av-loja-titulo");
+        if (titulo) titulo.addEventListener("input", avLojaEnsaiar);
+    }
+
+    function avLojaPor(id, valor) {
+        const c = document.getElementById("av-loja-" + id);
+        if (c) c.value = valor === null || valor === undefined ? "" : String(valor);
+    }
+
+    function avLojaVestir(r) {
+        const loja = (r && r.loja) || {};
+        const cores = loja.cores || {};
+        const novo = !(r && r.existe);
+        const pode = Boolean(r && r.pode_editar);
+
+        const cb = document.getElementById("av-loja-publicado");
+        if (cb) cb.checked = loja.publicado === true;
+        avLojaPor("endereco", loja.slug || "");
+        avLojaPor("titulo", loja.titulo || "");
+        avLojaPor("chamada", loja.chamada || "");
+        avLojaPor("descricao", loja.descricao || "");
+        avLojaPor("politica_trocas", loja.politica_trocas || "");
+        avLojaPor("tinta", cores.tinta || AV_LOJA_PADRAO.tinta);
+        avLojaPor("fundo", cores.fundo || AV_LOJA_PADRAO.fundo);
+        avLojaPor("destaque", cores.destaque || AV_LOJA_PADRAO.destaque);
+        avLojaLogo = loja.logo || "";
+        avLojaBanner = loja.banner || "";
+        avLojaMostrarFotos();
+        avLojaEnsaiar();
+
+        const campoEnd = document.getElementById("av-loja-endereco");
+        const recado = document.getElementById("av-loja-endereco-recado");
+        if (campoEnd) {
+            campoEnd.readOnly = !novo;
+            campoEnd.placeholder = "minha-loja";
+            campoEnd.style.background = novo ? "#fff" : "#f3f2ee";
+        }
+        if (recado) {
+            recado.textContent = novo
+                ? "Escolha com calma: o endereço vira o link que você manda para as clientes, e depois não muda sozinho."
+                : "Este é o link da sua loja: " + AV_SITE_ENDERECO + "/" + (loja.slug || "") + " — ele não muda, para não quebrar o que já foi enviado.";
+        }
+
+        const zap = document.getElementById("av-loja-whatsapp");
+        if (zap) {
+            zap.textContent = (r && r.whatsapp)
+                ? "Os pedidos vão para o número conectado na Central de Atendimento. Nada para digitar aqui."
+                : "Ainda não há número conectado na Central de Atendimento, então a sacola fica guardada e ninguém consegue finalizar.";
+        }
+
+        const salvar = document.getElementById("av-loja-salvar");
+        if (salvar) {
+            salvar.disabled = !pode;
+            salvar.textContent = novo ? "Criar a loja" : "Salvar";
+        }
+        const corpo = document.getElementById("av-loja-corpo");
+        if (corpo && !pode) {
+            corpo.querySelectorAll("input, textarea, button").forEach(function (c) { c.disabled = true; });
+            const aviso = document.createElement("p");
+            aviso.className = "av-dica";
+            aviso.style.color = "#8a5a00";
+            aviso.textContent = "Somente o administrador pode mudar os ajustes da loja.";
+            corpo.insertBefore(aviso, corpo.firstChild);
+        }
+    }
+
+    async function avLojaAbrir() {
+        const m = avLojaCaixa();
+        avLojaMontar();
+        m.classList.add("open");
+        m.style.display = "flex";
+        m.setAttribute("aria-hidden", "false");
+        document.body.style.overflow = "hidden";
+        const corpo = document.getElementById("av-loja-corpo");
+        try {
+            const r = await api("loja_ler", {});
+            avLojaDados = r;
+            avLojaVestir(r);
+        } catch (erro) {
+            if (corpo) corpo.innerHTML = '<p class="av-dica">' + escapeHTML(erro.message) + "</p>";
+        }
+    }
+
+    async function avLojaSalvar() {
+        if (loading) return;
+        const ler = function (id) {
+            const c = document.getElementById("av-loja-" + id);
+            return c ? String(c.value).trim() : "";
+        };
+        const marcado = function (id) {
+            const c = document.getElementById("av-loja-" + id);
+            return Boolean(c && c.checked);
+        };
+        const titulo = ler("titulo");
+        if (!titulo) return showToast("Dê um nome à loja antes de salvar.");
+        const novo = !(avLojaDados && avLojaDados.existe);
+        const endereco = ler("endereco");
+        if (novo && !/^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/.test(endereco)) {
+            return showToast("O endereço da loja usa letras minúsculas, números e hífen, de 3 a 40 caracteres.");
+        }
+        const corpo = {
+            titulo: titulo,
+            chamada: ler("chamada"),
+            descricao: ler("descricao"),
+            politica_trocas: ler("politica_trocas"),
+            logo: avLojaLogo,
+            banner: avLojaBanner,
+            publicado: marcado("publicado"),
+            cores: { tinta: ler("tinta"), fundo: ler("fundo"), destaque: ler("destaque") }
+        };
+        if (novo) corpo.slug = endereco;
+        loading = true;
+        const botao = document.getElementById("av-loja-salvar");
+        if (botao) botao.disabled = true;
+        try {
+            const r = await api("loja_salvar", corpo);
+            avLojaDados = r;
+            avLojaVestir(r);
+            showToast((r && r.mensagem) || "Ajustes da loja salvos.");
+            avLojaFechar();
+        } catch (erro) {
+            showToast(erro.message);
+        } finally {
+            loading = false;
+            if (botao) botao.disabled = false;
+        }
+    }
+
+
 `;
 
 export const REMENDOS = [
@@ -396,5 +813,9 @@ export const REMENDOS = [
         if (action === "av-fora") {
             return showToast("Este item está fora do site. Abra o cadastro e marque \\"Mostrar este item no site\\".");
         }
-        if (action === "edit") return openModal(product);`]
+        if (action === "edit") return openModal(product);`],
+
+  /* 8. a tela da loja aparece ao abrir a pagina */
+  ['    try { avAtualizarBotaoDesfazer(); } catch (e) {}',
+   '    try { avAtualizarBotaoDesfazer(); } catch (e) {}\n    try { avLojaBotao(); } catch (e) {}'],
 ];
