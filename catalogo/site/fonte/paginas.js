@@ -322,7 +322,7 @@ export function paginaSacola(dados) {
         <button type="button" class="botao" data-finalizar ${semWhatsapp ? "disabled" : ""}>Finalizar pelo WhatsApp</button>
         <p class="recado" data-recado hidden></p>
         ${semWhatsapp
-          ? `<p class="obs">A loja ainda não cadastrou o número de WhatsApp. Assim que cadastrar em Produtos e serviços, este botão passa a funcionar.</p>`
+          ? `<p class="obs">Esta loja ainda não está recebendo pedidos por aqui. Sua sacola fica guardada, então é só voltar mais tarde para finalizar.</p>`
           : `<p class="obs">Nada é cobrado aqui. Ao finalizar, abrimos o WhatsApp da loja com o pedido escrito, e o combinado de pagamento e entrega é feito na conversa.</p>`}
       </aside>
     </main>` +

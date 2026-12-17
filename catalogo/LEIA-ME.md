@@ -123,7 +123,8 @@ SITE=http://localhost:8787 node teste/navegar.mjs
 ## O que foi conferido
 
 18 testes de navegador passaram duas vezes: uma contra o banco de mentira e
-outra contra um PostgreSQL de verdade com os seis produtos reais. Sem rolagem
+outra contra um PostgreSQL de verdade com os seis produtos reais. Mais 13 em
+`site/teste/sem-whatsapp.mjs`, para a loja sem número de WhatsApp. Sem rolagem
 na horizontal no computador nem no celular, sem erro de JavaScript, sacola
 sempre reconferida no servidor, pedido repetido não vira dois, e isolamento
 entre lojas testado nos dois sentidos.
@@ -136,7 +137,18 @@ trocar o número lá, o site acompanha sozinho.
 
 O campo `whatsapp` do cadastro da loja virou reserva: só vale quando a
 empresa ainda não tem canal nenhum conectado. Sem os dois, o botão
-"Finalizar pelo WhatsApp" fica desligado e a sacola explica por quê.
+"Finalizar pelo WhatsApp" fica desligado.
+
+Nesse caso o cliente lê, na sacola e também se o servidor recusar o pedido:
+
+> Esta loja ainda não está recebendo pedidos por aqui. Sua sacola fica
+> guardada, então é só voltar mais tarde para finalizar.
+
+O recado não cita tela nenhuma do sistema. A página é pública, e quem
+precisa resolver é a loja, não quem está comprando. Para a loja, o caminho
+é conectar o canal na Central de Atendimento ou preencher o campo do
+cadastro. O teste disso é `site/teste/sem-whatsapp.mjs`, que sobe o site duas
+vezes, com e sem número, e compara.
 
 Quem faz essa escolha é `crm_catalogo_whatsapp(empresa_id, guardado)`, em
 `05-whatsapp-do-crm.sql`. Ela roda dentro das funções do site, que são

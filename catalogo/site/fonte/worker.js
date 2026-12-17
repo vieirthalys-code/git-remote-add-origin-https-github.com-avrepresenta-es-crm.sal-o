@@ -289,7 +289,7 @@ export default {
             return json({ ok: false, mensagem: "Alguns itens mudaram. Dê uma conferida na sacola." }, 409);
           }
           const numero = String((r.loja && r.loja.whatsapp) || "").replace(/\D/g, "");
-          if (!numero) return json({ ok: false, mensagem: "A loja ainda não cadastrou o WhatsApp dela." }, 409);
+          if (!numero) return json({ ok: false, mensagem: "Esta loja ainda não está recebendo pedidos por aqui. Tente de novo mais tarde." }, 409);
           const texto = mensagemDoPedido(r, cliente);
           return json({ ok: true, url_whatsapp: `https://wa.me/${numero}?text=${encodeURIComponent(texto)}` });
         }
