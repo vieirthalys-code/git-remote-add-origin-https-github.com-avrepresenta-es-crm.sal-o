@@ -60,28 +60,48 @@ $$;
 --    para o comportamento não mudar em nada. Produto só vai para o site se
 --    alguém marcar: sem a chave, publicar é FALSE.
 -- ---------------------------------------------------------------------
+-- Rede de segurança enquanto a página de produtos do CRM não entra: ela remonta
+-- o campo catalogo do zero a cada Salvar, então apagaria a chave 'site' sem
+-- querer e o produto sumiria do site. Enquanto a chave não existir, a visão cai
+-- de volta na tabela antiga. Quando a página nova estiver no ar preservando a
+-- chave, este CASE pode ser simplificado — mas deixar não atrapalha.
 CREATE OR REPLACE VIEW public.crm_catalogo_itens AS
 SELECT
   p.empresa_id,
   p.id AS produto_id,
-  public.crm_catalogo_bool(s->>'publicar',               FALSE) AS publicar,
-  public.crm_catalogo_bool(s->>'destaque',               FALSE) AS destaque,
-  public.crm_catalogo_bool(s->>'novidade',               FALSE) AS novidade,
-  COALESCE(public.crm_catalogo_num(s->>'ordem'), 0)::int        AS ordem,
-  public.crm_catalogo_bool(s->>'exibir_preco',           TRUE)  AS exibir_preco,
-  public.crm_catalogo_bool(s->>'exibir_disponibilidade', TRUE)  AS exibir_disponibilidade,
-  public.crm_catalogo_bool(s->>'exibir_quantidade',      FALSE) AS exibir_quantidade,
-  LEFT(COALESCE(s->>'subcategoria',''), 80)                     AS subcategoria,
-  LEFT(COALESCE(s->>'marca',''),        80)                     AS marca,
-  CASE WHEN public.crm_catalogo_num(s->>'preco_promocional') >= 0
-       THEN public.crm_catalogo_num(s->>'preco_promocional') END AS preco_promocional,
-  public.crm_catalogo_ts(s->>'promo_inicio')                     AS promo_inicio,
-  public.crm_catalogo_ts(s->>'promo_fim')                        AS promo_fim
+  CASE WHEN tem THEN public.crm_catalogo_bool(s->>'publicar', FALSE)
+       ELSE COALESCE(cp.publicar, FALSE) END                         AS publicar,
+  CASE WHEN tem THEN public.crm_catalogo_bool(s->>'destaque', FALSE)
+       ELSE COALESCE(cp.destaque, FALSE) END                         AS destaque,
+  CASE WHEN tem THEN public.crm_catalogo_bool(s->>'novidade', FALSE)
+       ELSE COALESCE(cp.novidade, FALSE) END                         AS novidade,
+  CASE WHEN tem THEN COALESCE(public.crm_catalogo_num(s->>'ordem'), 0)::int
+       ELSE COALESCE(cp.ordem, 0) END                                AS ordem,
+  CASE WHEN tem THEN public.crm_catalogo_bool(s->>'exibir_preco', TRUE)
+       ELSE COALESCE(cp.exibir_preco, TRUE) END                      AS exibir_preco,
+  CASE WHEN tem THEN public.crm_catalogo_bool(s->>'exibir_disponibilidade', TRUE)
+       ELSE COALESCE(cp.exibir_disponibilidade, TRUE) END            AS exibir_disponibilidade,
+  CASE WHEN tem THEN public.crm_catalogo_bool(s->>'exibir_quantidade', FALSE)
+       ELSE COALESCE(cp.exibir_quantidade, FALSE) END                AS exibir_quantidade,
+  CASE WHEN tem THEN LEFT(COALESCE(s->>'subcategoria',''), 80)
+       ELSE COALESCE(cp.subcategoria, '')::text END                        AS subcategoria,
+  CASE WHEN tem THEN LEFT(COALESCE(s->>'marca',''), 80)
+       ELSE COALESCE(cp.marca, '')::text END                               AS marca,
+  CASE WHEN tem THEN (CASE WHEN public.crm_catalogo_num(s->>'preco_promocional') >= 0
+                           THEN public.crm_catalogo_num(s->>'preco_promocional') END)
+       ELSE cp.preco_promocional END                                 AS preco_promocional,
+  CASE WHEN tem THEN public.crm_catalogo_ts(s->>'promo_inicio')
+       ELSE cp.promo_inicio END                                      AS promo_inicio,
+  CASE WHEN tem THEN public.crm_catalogo_ts(s->>'promo_fim')
+       ELSE cp.promo_fim END                                         AS promo_fim
 FROM public.crm_estoque_produtos p
+LEFT JOIN public.crm_catalogo_produtos cp
+       ON cp.empresa_id = p.empresa_id AND cp.produto_id = p.id
 CROSS JOIN LATERAL (
-  SELECT CASE WHEN jsonb_typeof(p.catalogo->'site') = 'object'
+  SELECT jsonb_typeof(p.catalogo->'site') = 'object',
+         CASE WHEN jsonb_typeof(p.catalogo->'site') = 'object'
               THEN p.catalogo->'site' ELSE '{}'::jsonb END
-) AS j(s);
+) AS j(tem, s);
 
 COMMENT ON VIEW public.crm_catalogo_itens IS
   'O que cada produto mostra no catálogo público. Vem de crm_estoque_produtos.catalogo->site, gravado pela própria página de produtos do CRM.';
