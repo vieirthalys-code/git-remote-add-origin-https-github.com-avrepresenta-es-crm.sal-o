@@ -4,7 +4,7 @@
    Aqui não existe login de cliente, não existe pagamento e não existe n8n. */
 
 import { abrir, vitrine, conferirSacola, registrarIntencao } from "./banco.js";
-import { paginaLoja, paginaProduto, paginaSacola, paginaAviso, blocoVitrine, escapar, dinheiro } from "./paginas.js";
+import { paginaLoja, paginaProduto, paginaSacola, paginaAviso, blocoVitrine, escapar, dinheiro, VERSAO } from "./paginas.js";
 import { ESTILO } from "./estilo.js";
 import { NAVEGADOR } from "./navegador.js";
 
@@ -60,6 +60,14 @@ function json(corpo, status) {
       "x-content-type-options": "nosniff"
     }
   });
+}
+
+/* A lista fixa de topicos do menu de cada loja, no painel da Cloudflare:
+   MENU_DAS_LOJAS = {"fashion-kids": ["Homens", "Mulheres", "Sapatos", "Ofertas"]}.
+   Loja sem lista usa as categorias dos produtos, como sempre. */
+function menuFixo(env, slug) {
+  const lista = lerMapa(env.MENU_DAS_LOJAS)[slug];
+  return Array.isArray(lista) ? lista.filter((t) => typeof t === "string").slice(0, 12) : null;
 }
 
 function lerMapa(texto) {
@@ -199,7 +207,11 @@ export default {
       return new Response(ehCss ? ESTILO : NAVEGADOR, {
         headers: {
           "content-type": ehCss ? "text/css; charset=utf-8" : "application/javascript; charset=utf-8",
-          "cache-control": url.searchParams.get("v") ? "public, max-age=31536000, immutable" : "public, max-age=600",
+          /* so guarda por um ano quando a versao pedida e a desta copia; durante
+             uma troca no ar, uma copia antiga respondendo pela versao nova
+             deixaria o visual velho preso no navegador por um ano */
+          "cache-control": url.searchParams.get("v") === VERSAO ? "public, max-age=31536000, immutable"
+            : url.searchParams.get("v") ? "no-store" : "public, max-age=600",
           "x-content-type-options": "nosniff"
         }
       });
@@ -305,7 +317,8 @@ export default {
             limite: 24,
             pagina: 1,
             busca: (url.searchParams.get("busca") || "").slice(0, 80),
-            categoria: (url.searchParams.get("categoria") || "").slice(0, 80)
+            categoria: (url.searchParams.get("categoria") || "").slice(0, 80),
+            promocao: url.searchParams.get("ofertas") === "1"
           };
           const r = await vitrine(sql, slug, filtros);
           fecha();
@@ -363,7 +376,7 @@ export default {
         const r = await vitrine(sql, slug, { limite: 1 });
         fecha();
         if (!r || !r.ok) return naoAchei();
-        return html(paginaSacola({ loja: r.loja, categorias: r.categorias, base, canonica: url.origin + base + "/sacola" }));
+        return html(paginaSacola({ loja: r.loja, categorias: r.categorias, menuFixo: menuFixo(env, slug), base, canonica: url.origin + base + "/sacola" }));
       }
 
       /* ---------- mapa do site ---------- */
@@ -388,7 +401,7 @@ export default {
         if (!r || !r.ok) return naoAchei();
         if (!r.produtos || !r.produtos.length) return naoAchei("Este produto saiu do catálogo.");
         return html(paginaProduto({
-          loja: r.loja, produto: r.produtos[0], categorias: r.categorias, base,
+          loja: r.loja, produto: r.produtos[0], categorias: r.categorias, menuFixo: menuFixo(env, slug), base,
           canonica: url.origin + base + "/produto/" + produtoId, origem: url.origin
         }), { cache: "public, max-age=60, stale-while-revalidate=300" });
       }
@@ -399,13 +412,14 @@ export default {
           pagina: Math.max(1, parseInt(url.searchParams.get("pagina") || "1", 10) || 1),
           limite: 24,
           busca: (url.searchParams.get("busca") || "").slice(0, 80),
-          categoria: (url.searchParams.get("categoria") || "").slice(0, 80)
+          categoria: (url.searchParams.get("categoria") || "").slice(0, 80),
+          promocao: url.searchParams.get("ofertas") === "1"
         };
         const r = await vitrine(sql, slug, filtros);
         fecha();
         if (!r || !r.ok) return naoAchei();
         return html(paginaLoja({
-          loja: r.loja, produtos: r.produtos, categorias: r.categorias,
+          loja: r.loja, produtos: r.produtos, categorias: r.categorias, menuFixo: menuFixo(env, slug),
           total: r.total, pagina: r.pagina, limite: r.limite,
           filtros, base, canonica: url.origin + base, origem: url.origin
         }), { cache: "public, max-age=60, stale-while-revalidate=300" });

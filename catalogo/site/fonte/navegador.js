@@ -55,6 +55,102 @@ export const NAVEGADOR = `
     el.removeAttribute("hidden");
   }
 
+  function esc(t) {
+    return String(t == null ? "" : t).replace(/&/g, "&amp;").replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  }
+
+  /* ---------- aviso rapido (toast) ----------
+     Um recado curto no pe da tela que some sozinho. Para de contar enquanto
+     o mouse ou o foco estao nele, e pode trazer um botao (Desfazer, Ver
+     sacola). Leitor de tela ouve pelo aria-live. */
+  var caixaAvisos = null;
+  function avisar(texto, acao) {
+    if (!caixaAvisos) {
+      caixaAvisos = document.createElement("div");
+      caixaAvisos.className = "avisos";
+      caixaAvisos.setAttribute("role", "status");
+      caixaAvisos.setAttribute("aria-live", "polite");
+      document.body.appendChild(caixaAvisos);
+    }
+    var t = document.createElement("div");
+    t.className = "aviso";
+    t.setAttribute("data-toast", "");
+    var frase = document.createElement("span");
+    frase.textContent = texto;
+    t.appendChild(frase);
+    var tempo = null;
+    function fechar() {
+      clearTimeout(tempo);
+      t.classList.remove("aberto");
+      setTimeout(function () { if (t.parentNode) t.parentNode.removeChild(t); }, 260);
+    }
+    function contar(ms) { clearTimeout(tempo); tempo = setTimeout(fechar, ms); }
+    if (acao) {
+      var b;
+      if (acao.href) { b = document.createElement("a"); b.href = acao.href; }
+      else {
+        b = document.createElement("button");
+        b.type = "button";
+        b.addEventListener("click", function () { fechar(); acao.fazer(); });
+      }
+      b.className = "aviso-acao";
+      b.textContent = acao.rotulo;
+      t.appendChild(b);
+    }
+    var x = document.createElement("button");
+    x.type = "button";
+    x.className = "aviso-fechar";
+    x.setAttribute("aria-label", "Fechar aviso");
+    x.textContent = "\\u00d7";
+    x.addEventListener("click", fechar);
+    t.appendChild(x);
+    caixaAvisos.appendChild(t);
+    while (caixaAvisos.children.length > 2) caixaAvisos.removeChild(caixaAvisos.firstChild);
+    requestAnimationFrame(function () { requestAnimationFrame(function () { t.classList.add("aberto"); }); });
+    t.addEventListener("mouseenter", function () { clearTimeout(tempo); });
+    t.addEventListener("focusin", function () { clearTimeout(tempo); });
+    t.addEventListener("mouseleave", function () { contar(2500); });
+    t.addEventListener("focusout", function () { contar(2500); });
+    contar(acao ? 6000 : 3500);
+    return fechar;
+  }
+
+  /* ---------- janela de decisao (modal) ----------
+     Para tudo ate a pessoa escolher. O botao que nao apaga nada vem com o
+     foco, Esc e clique fora contam como "nao". */
+  function perguntar(o) {
+    return new Promise(function (resolver) {
+      var d = document.createElement("dialog");
+      if (typeof d.showModal !== "function") { resolver(true); return; }
+      d.className = "modal";
+      d.setAttribute("aria-labelledby", "modal-titulo");
+      d.setAttribute("aria-describedby", "modal-texto");
+      d.setAttribute("data-modal", "");
+      d.innerHTML = '<div class="modal-miolo"><h2 id="modal-titulo"></h2><p id="modal-texto"></p>' +
+        '<div class="modal-acoes"><button type="button" class="botao vazado" data-nao></button>' +
+        '<button type="button" class="botao" data-sim></button></div></div>';
+      d.querySelector("h2").textContent = o.titulo;
+      d.querySelector("p").textContent = o.texto || "";
+      d.querySelector("[data-nao]").textContent = o.nao || "Cancelar";
+      d.querySelector("[data-sim]").textContent = o.sim || "Confirmar";
+      var respondeu = false;
+      function acabar(r) {
+        if (respondeu) return;
+        respondeu = true;
+        d.classList.add("fechando");
+        setTimeout(function () { d.close(); if (d.parentNode) d.parentNode.removeChild(d); resolver(r); }, 140);
+      }
+      d.querySelector("[data-nao]").addEventListener("click", function () { acabar(false); });
+      d.querySelector("[data-sim]").addEventListener("click", function () { acabar(true); });
+      d.addEventListener("cancel", function (e) { e.preventDefault(); acabar(false); });
+      d.addEventListener("click", function (e) { if (e.target === d) acabar(false); });
+      document.body.appendChild(d);
+      d.showModal();
+      d.querySelector("[data-nao]").focus();
+    });
+  }
+
   /* ---------- a lupa do cabecalho ---------- */
   /* A busca fica guardada numa gaveta embaixo da barra. A lupa abre e fecha;
      ao abrir, o cursor ja vai para o campo. Esc fecha e devolve o foco. */
@@ -91,26 +187,62 @@ export const NAVEGADOR = `
   if (DADOS.pagina === "loja") {
     var campoBusca = document.querySelector("[data-busca]");
     var area = document.querySelector("[data-resultado]");
-    var filtro = { busca: campoBusca ? campoBusca.value : "", categoria: "" };
+    var filtro = { busca: campoBusca ? campoBusca.value.trim() : "", categoria: "", ofertas: false };
     var marcado = document.querySelector('.chip[data-categoria][aria-pressed="true"]');
-    if (marcado) filtro.categoria = marcado.getAttribute("data-categoria") || "";
+    if (marcado) {
+      filtro.categoria = marcado.getAttribute("data-categoria") || "";
+      filtro.ofertas = marcado.getAttribute("data-ofertas") === "1";
+    }
     var espera = null;
     var pedidoAtual = 0;
     var levarAoResultado = false;
 
+    /* Cada resultado fica guardado enquanto a pagina esta aberta: voltar para
+       um topico ja visto e na hora. O que esta na tela ao abrir ja conta. */
+    function consulta(f) {
+      var q = new URLSearchParams();
+      if (f.busca) q.set("busca", f.busca);
+      if (f.categoria) q.set("categoria", f.categoria);
+      if (f.ofertas) q.set("ofertas", "1");
+      return q.toString();
+    }
+    var memoria = {};
+    memoria[consulta(filtro)] = Promise.resolve({ ok: true, html: area.innerHTML });
+    function pedir(qs) {
+      if (!memoria[qs]) {
+        memoria[qs] = fetch(BASE + "/api/vitrine?" + qs, { headers: { accept: "application/json" } })
+          .then(function (r) { if (!r.ok) throw new Error("falhou " + r.status); return r.json(); })
+          .catch(function (e) { delete memoria[qs]; throw e; });
+      }
+      return memoria[qs];
+    }
+    /* O esqueleto: cartoes cinza no formato dos de verdade, para a espera nao
+       virar tela vazia. So aparece se a resposta passar de um instante. */
+    function esqueleto() {
+      var n = Math.max(2, Math.min(8, document.querySelectorAll("[data-grade] .cartao").length || 4));
+      var html = '<p class="contagem"><span class="esqueleto esq-texto"></span></p><ul class="grade" aria-hidden="true">';
+      for (var i = 0; i < n; i++) {
+        html += '<li class="cartao esqueleto-cartao"><div class="esqueleto esq-foto"></div><div class="cartao-texto">' +
+          '<span class="esqueleto esq-linha"></span><span class="esqueleto esq-linha curta"></span>' +
+          '<span class="esqueleto esq-linha preco"></span></div></li>';
+      }
+      return html + "</ul>";
+    }
+
     function buscar() {
       var meu = ++pedidoAtual;
-      var q = new URLSearchParams();
-      if (filtro.busca) q.set("busca", filtro.busca);
-      if (filtro.categoria) q.set("categoria", filtro.categoria);
+      var qs = consulta(filtro);
       area.setAttribute("aria-busy", "true");
-      fetch(BASE + "/api/vitrine?" + q.toString(), { headers: { accept: "application/json" } })
-        .then(function (r) { return r.json(); })
+      var atraso = setTimeout(function () { if (meu === pedidoAtual) area.innerHTML = esqueleto(); }, 120);
+      pedir(qs)
         .then(function (d) {
+          clearTimeout(atraso);
           if (meu !== pedidoAtual) return;
           area.innerHTML = d.html || "";
           area.removeAttribute("aria-busy");
-          var url = BASE + (q.toString() ? "?" + q.toString() : "");
+          /* na loja com endereco proprio a base e vazia; sem a barra, "" deixaria
+             o endereco antigo (?ofertas=1) parado na barra do navegador */
+          var url = (BASE || "/") + (qs ? "?" + qs : "");
           history.replaceState(null, "", url);
           if (levarAoResultado) {
             levarAoResultado = false;
@@ -125,8 +257,13 @@ export const NAVEGADOR = `
           }
         })
         .catch(function () {
+          clearTimeout(atraso);
           if (meu !== pedidoAtual) return;
           area.removeAttribute("aria-busy");
+          area.innerHTML = '<div class="vazio"><h2>Não deu para carregar agora</h2>' +
+            '<p>Confira a internet e tente de novo.</p><p><button type="button" class="botao vazado" data-tentar>Tentar de novo</button></p></div>';
+          var tentar = area.querySelector("[data-tentar]");
+          if (tentar) tentar.addEventListener("click", buscar);
         });
     }
 
@@ -138,8 +275,18 @@ export const NAVEGADOR = `
       });
     }
     Array.prototype.forEach.call(document.querySelectorAll(".chip[data-categoria]"), function (chip) {
+      /* o topico reage antes do clique: ao passar o mouse, ao focar ou ao
+         encostar o dedo, o resultado ja comeca a vir */
+      function adiantar() {
+        pedir(consulta({ busca: filtro.busca, categoria: chip.getAttribute("data-categoria") || "",
+          ofertas: chip.getAttribute("data-ofertas") === "1" })).catch(function () {});
+      }
+      chip.addEventListener("pointerenter", adiantar);
+      chip.addEventListener("focus", adiantar);
+      chip.addEventListener("touchstart", adiantar, { passive: true });
       chip.addEventListener("click", function () {
         filtro.categoria = chip.getAttribute("data-categoria") || "";
+        filtro.ofertas = chip.getAttribute("data-ofertas") === "1";
         Array.prototype.forEach.call(document.querySelectorAll(".chip[data-categoria]"), function (c) {
           c.setAttribute("aria-pressed", c === chip ? "true" : "false");
         });
@@ -207,17 +354,24 @@ export const NAVEGADOR = `
     ajustarDisponiveis();
 
     var campoQtd = document.querySelector("[data-quantidade]");
+    var bMenos = document.querySelector("[data-menos]");
+    var bMais = document.querySelector("[data-mais]");
+    /* no 1 o "menos" fica apagado: menos que uma peca nao existe */
+    function ajustarMenos() {
+      if (bMenos && campoQtd) bMenos.disabled = (parseInt(campoQtd.value, 10) || 1) <= 1;
+    }
     function mexerQtd(passo) {
       var n = Math.max(1, (parseInt(campoQtd.value, 10) || 1) + passo);
       campoQtd.value = String(n);
+      ajustarMenos();
     }
-    var bMenos = document.querySelector("[data-menos]");
-    var bMais = document.querySelector("[data-mais]");
     if (bMenos) bMenos.addEventListener("click", function () { mexerQtd(-1); });
     if (bMais) bMais.addEventListener("click", function () { mexerQtd(1); });
     if (campoQtd) campoQtd.addEventListener("change", function () {
       campoQtd.value = String(Math.max(1, parseInt(campoQtd.value, 10) || 1));
+      ajustarMenos();
     });
+    ajustarMenos();
 
     var bGuardar = document.querySelector("[data-guardar]");
     if (bGuardar) bGuardar.addEventListener("click", function () {
@@ -233,7 +387,9 @@ export const NAVEGADOR = `
       if (jaTem) { jaTem.quantidade = (Number(jaTem.quantidade) || 0) + quantidade; }
       else { sacola.push({ produto_id: P.id, variacao: chave, quantidade: quantidade }); }
       gravarSacola(sacola);
-      recado("Guardado na sacola. Pode continuar escolhendo ou ir para a sacola.");
+      recado("");
+      var qual = [P.nome, v ? [v.cor, v.tamanho].filter(Boolean).join(" · ") : ""].filter(Boolean).join(" · ");
+      avisar((qual || "A peça") + " foi para a sacola.", { rotulo: "Ver sacola", href: BASE + "/sacola" });
     });
   }
 
@@ -245,6 +401,7 @@ export const NAVEGADOR = `
 
     function pintar(resposta) {
       var itens = (resposta && resposta.itens) || [];
+      lista.removeAttribute("aria-busy");
       if (!itens.length) {
         lista.innerHTML = "";
         vazia.removeAttribute("hidden");
@@ -254,20 +411,23 @@ export const NAVEGADOR = `
       vazia.setAttribute("hidden", "");
       resumo.removeAttribute("hidden");
       lista.innerHTML = itens.map(function (i) {
-        var detalhe = [i.cor, i.tamanho].filter(Boolean).join(" · ");
+        var detalhe = esc([i.cor, i.tamanho].filter(Boolean).join(" · "));
         var foto = i.tem_foto
           ? '<img src="' + BASE + "/imagem/" + i.produto_id + '/0" alt="" width="80" height="100" loading="lazy" decoding="async">'
           : "";
-        return '<li class="item" data-item="' + i.produto_id + "|" + (i.variacao || "") + '">' +
+        /* produto e variacao em atributos separados: a variacao "preto|32"
+           ja tem barra dentro, e juntar tudo com barra perdia a peca */
+        return '<li class="item" data-item data-produto="' + esc(i.produto_id) + '" data-variacao="' + esc(i.variacao || "") +
+          '" data-rotulo="' + esc([i.nome, [i.cor, i.tamanho].filter(Boolean).join(" · ")].filter(Boolean).join(" · ")) + '">' +
           '<div class="foto">' + foto + "</div>" +
           "<div>" +
-            "<h3>" + i.nome + "</h3>" +
+            "<h3>" + esc(i.nome) + "</h3>" +
             (detalhe ? '<p class="variacao">' + detalhe + "</p>" : "") +
-            (i.aviso ? '<p class="recado">' + i.aviso + "</p>" : "") +
+            (i.aviso ? '<p class="recado">' + esc(i.aviso) + "</p>" : "") +
             '<div class="linha-fim">' +
               '<div class="quantidade">' +
-                '<button type="button" data-passo="-1" aria-label="Diminuir">\\u2212</button>' +
-                '<input type="number" min="1" value="' + i.quantidade + '" data-qtd inputmode="numeric" aria-label="Quantidade de ' + i.nome + '">' +
+                '<button type="button" data-passo="-1" aria-label="' + (Number(i.quantidade) <= 1 ? "Tirar da sacola" : "Diminuir") + '">\\u2212</button>' +
+                '<input type="number" min="1" value="' + esc(i.quantidade) + '" data-qtd inputmode="numeric" aria-label="Quantidade de ' + esc(i.nome) + '">' +
                 '<button type="button" data-passo="1" aria-label="Aumentar">+</button>' +
               "</div>" +
               "<span>" + (i.exibir_preco ? dinheiro(i.subtotal) : "Sob consulta") + "</span>" +
@@ -285,6 +445,7 @@ export const NAVEGADOR = `
     function conferir() {
       var sacola = lerSacola();
       if (!sacola.length) { pintar({ itens: [], total: 0 }); return Promise.resolve(); }
+      lista.setAttribute("aria-busy", "true");
       return fetch(BASE + "/api/sacola", {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -297,37 +458,67 @@ export const NAVEGADOR = `
         });
         gravarSacola(corrigida);
         pintar(d);
-      }).catch(function () { recado("Não consegui conferir a sacola agora. Tente de novo."); });
+      }).catch(function () {
+        lista.removeAttribute("aria-busy");
+        recado("Não consegui conferir a sacola agora. Tente de novo.");
+      });
+    }
+
+    function acharNaSacola(li) {
+      var sacola = lerSacola();
+      var produto = li.getAttribute("data-produto");
+      var variacao = li.getAttribute("data-variacao") || "";
+      var pos = -1;
+      sacola.forEach(function (i, k) { if (pos < 0 && i.produto_id === produto && (i.variacao || "") === variacao) pos = k; });
+      return { sacola: sacola, pos: pos, item: pos >= 0 ? sacola[pos] : null };
+    }
+
+    /* tirar pede confirmacao; depois de tirar, o aviso oferece desfazer */
+    function tirar(li) {
+      var nome = li.getAttribute("data-rotulo") || "a peça";
+      perguntar({ titulo: "Tirar da sacola?", texto: nome + " vai sair da sua sacola.", sim: "Tirar", nao: "Manter" })
+        .then(function (sim) {
+          if (!sim) return;
+          var a = acharNaSacola(li);
+          if (!a.item) return;
+          var tirado = a.item;
+          a.sacola.splice(a.pos, 1);
+          gravarSacola(a.sacola);
+          conferir();
+          avisar(nome + " saiu da sacola.", { rotulo: "Desfazer", fazer: function () {
+            var agora = lerSacola();
+            agora.splice(Math.min(a.pos, agora.length), 0, tirado);
+            gravarSacola(agora);
+            conferir();
+            avisar(nome + " voltou para a sacola.");
+          } });
+        });
     }
 
     lista.addEventListener("click", function (ev) {
-      var li = ev.target.closest("[data-item]");
-      if (!li) return;
-      var partes = li.getAttribute("data-item").split("|");
-      var sacola = lerSacola();
-      var achado = sacola.filter(function (i) { return i.produto_id === partes[0] && (i.variacao || "") === (partes[1] || ""); })[0];
-      if (!achado) return;
-      if (ev.target.classList.contains("tirar")) {
-        gravarSacola(sacola.filter(function (i) { return i !== achado; }));
-        conferir();
-        return;
-      }
-      var passo = ev.target.getAttribute && ev.target.getAttribute("data-passo");
-      if (passo) {
-        achado.quantidade = Math.max(1, (Number(achado.quantidade) || 1) + Number(passo));
-        gravarSacola(sacola);
-        conferir();
-      }
+      var botao = ev.target.closest ? ev.target.closest("button") : null;
+      var li = ev.target.closest ? ev.target.closest("[data-item]") : null;
+      if (!botao || !li) return;
+      var a = acharNaSacola(li);
+      if (!a.item) return;
+      if (botao.classList.contains("tirar")) { tirar(li); return; }
+      var passo = Number(botao.getAttribute("data-passo") || 0);
+      if (!passo) return;
+      var atual = Number(a.item.quantidade) || 1;
+      /* no 1, o "menos" vira a pergunta de tirar, em vez de nao fazer nada */
+      if (passo < 0 && atual <= 1) { tirar(li); return; }
+      a.item.quantidade = Math.max(1, atual + passo);
+      gravarSacola(a.sacola);
+      conferir();
     });
     lista.addEventListener("change", function (ev) {
       if (!ev.target.hasAttribute || !ev.target.hasAttribute("data-qtd")) return;
       var li = ev.target.closest("[data-item]");
-      var partes = li.getAttribute("data-item").split("|");
-      var sacola = lerSacola();
-      var achado = sacola.filter(function (i) { return i.produto_id === partes[0] && (i.variacao || "") === (partes[1] || ""); })[0];
-      if (!achado) return;
-      achado.quantidade = Math.max(1, parseInt(ev.target.value, 10) || 1);
-      gravarSacola(sacola);
+      if (!li) return;
+      var a = acharNaSacola(li);
+      if (!a.item) return;
+      a.item.quantidade = Math.max(1, parseInt(ev.target.value, 10) || 1);
+      gravarSacola(a.sacola);
       conferir();
     });
 

@@ -120,6 +120,7 @@ await p.click("[data-finalizar]");
 await p.waitForTimeout(1200);
 const texto = paraOnde.includes("text=") ? decodeURIComponent(paraOnde.split("text=")[1].replace(/\+/g, " ")) : "";
 marcar("abriu o WhatsApp da loja com o pedido escrito", paraOnde.startsWith("https://wa.me/5511999999999"), paraOnde.split("?")[0]);
+marcar("o nome digitado vai junto no pedido", /Thalys/.test(texto) && /correio/.test(texto), JSON.stringify(texto.slice(0, 60)));
 marcar("a mensagem nao tem nada de sistema", texto.length > 0 && !/[0-9a-f]{8}-[0-9a-f]{4}/i.test(texto) && !/SKU|pedido n|#\d/i.test(texto), JSON.stringify(texto));
 await p.unroute("https://wa.me/**");
 await p.goto(SITE + "/sacola", { waitUntil: "networkidle" });

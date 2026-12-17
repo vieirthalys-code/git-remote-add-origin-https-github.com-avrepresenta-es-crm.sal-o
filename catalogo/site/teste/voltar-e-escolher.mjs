@@ -106,11 +106,9 @@ await p.goto(SITE + "/produto/" + VARIADO, { waitUntil: "domcontentloaded" });
 await p.click('[data-grupo="cor"] .opcao[data-valor="Azul"]');
 await p.click('[data-grupo="tamanho"] .opcao[data-valor="P"]');
 await p.click("[data-guardar]");
-await p.waitForFunction(() => {
-  const r = document.querySelector("[data-recado]");
-  return r && !r.hidden && r.textContent.trim().length > 0;
-}, null, { timeout: 5000 }).catch(() => {});
-const recado = await p.evaluate(() => (document.querySelector("[data-recado]") || {}).textContent || "");
+/* deu certo: o aviso rapido no pe da tela confirma (o recado fica so para erro) */
+await p.waitForSelector("[data-toast]", { timeout: 5000 }).catch(() => {});
+const recado = await p.evaluate(() => (document.querySelector("[data-toast]") || {}).textContent || "");
 marcar("guardar a peca com cor e tamanho funciona", /sacola/i.test(recado), JSON.stringify(recado.trim()));
 
 const carrinho = await p.evaluate(() => {
@@ -152,11 +150,9 @@ await p2.goto(SITE + "/produto/" + SEM_VARIACAO, { waitUntil: "domcontentloaded"
 await p2.evaluate(() => { try { localStorage.clear(); } catch (e) {} });
 await p2.reload({ waitUntil: "domcontentloaded" });
 await p2.click("[data-guardar]");
-await p2.waitForFunction(() => {
-  const r = document.querySelector("[data-recado]");
-  return r && !r.hidden && r.textContent.trim().length > 0;
-}, null, { timeout: 5000 }).catch(() => {});
-const recado2 = await p2.evaluate(() => (document.querySelector("[data-recado]") || {}).textContent || "");
+/* deu certo: o aviso rapido no pe da tela confirma (o recado fica so para erro) */
+await p2.waitForSelector("[data-toast]", { timeout: 5000 }).catch(() => {});
+const recado2 = await p2.evaluate(() => (document.querySelector("[data-toast]") || {}).textContent || "");
 marcar("peca sem cor nem tamanho continua guardando", /sacola/i.test(recado2), JSON.stringify(recado2.trim()));
 
 /* ---------- a peca esgotada continua esgotada ---------- */

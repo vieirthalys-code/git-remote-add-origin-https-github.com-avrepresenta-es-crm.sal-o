@@ -39,7 +39,7 @@ Pelo caminho (`/apelido-da-loja`) também continua funcionando sempre.
 | `07-desvio-da-loja.sql` | Faz `crm_estoque_escalavel_api` passar `loja_ler` e `loja_salvar` adiante (o `-desfazer` volta atrás) |
 | `99-desfazer.sql` | Roteiro para desfazer tudo, na ordem inversa |
 | `site/fonte/` | O código do site |
-| `site/teste/` | Banco de mentira, servidor local e os 39 testes de navegador |
+| `site/teste/` | Banco de mentira, servidor local e os testes de navegador |
 
 ## Os dois passos que só você pode dar
 
@@ -114,6 +114,9 @@ Variáveis do worker:
 - `LOJA_PADRAO` — para onde a raiz redireciona (`av-representacoes`)
 - `BANCO_URL` — **secret**, nunca variável comum nem arquivo
 - `DOMINIOS_DAS_LOJAS` — opcional, JSON de domínio → loja
+- `MENU_DAS_LOJAS` — opcional, JSON de loja → lista fixa do menu, por exemplo
+  `{"fashion-kids":["Homens","Mulheres","Sapatos","Ofertas"]}`. Sem ela, o menu
+  mostra as categorias que os produtos publicados têm.
 
 ## Rodar na sua máquina
 
@@ -132,7 +135,7 @@ comeca com um "Como rodar" dizendo quais portas subir e com quais variaveis.
 
 | Arquivo em `site/teste/` | Conferências | O que cobre |
 | --- | --- | --- |
-| `navegar.mjs` | 18 | vitrine, busca, filtro, produto, sacola e pedido (rodou também contra um PostgreSQL de verdade com os produtos reais) |
+| `navegar.mjs` | 19 | vitrine, busca, filtro, produto, sacola e pedido (rodou também contra um PostgreSQL de verdade com os produtos reais) |
 | `sem-whatsapp.mjs` | 13 | loja sem número de WhatsApp |
 | `atalho-do-crm.mjs` | 8 | o atalho `/ir/<empresa>/<produto>` do botão "Ver no site" do CRM |
 | `marca-e-carrinho.mjs` | 26 | logo, botão da sacola, tons das faixas e tamanho dos alvos de toque |
@@ -140,8 +143,10 @@ comeca com um "Como rodar" dizendo quais portas subir e com quais variaveis.
 | `cabecalho-e-banner.mjs` | 30 | cabeçalho (recado, menu, lupa, sacola) e a foto da capa, no computador e no celular |
 | `cartoes.mjs` | 18 | moldura de cada peça na vitrine, cartão inteiro clicável, teclado |
 | `rodape.mjs` | 22 | rodapé de quatro colunas no computador, tablet, celular e loja sem WhatsApp |
+| `menu.mjs` | 20 | menu fixo (Início, Homens, Mulheres, Sapatos, Ofertas), tópico vazio, endereço próprio na raiz |
+| `botoes-e-interface.mjs` | 45 | todos os botões da sacola em peça com cor e tamanho, confirmação, aviso com Desfazer, esqueleto, sacola vazia |
 
-São 157 ao todo. Sem rolagem na horizontal no computador nem no celular, sem
+São 223 ao todo. Sem rolagem na horizontal no computador nem no celular, sem
 erro de JavaScript, sacola sempre reconferida no servidor, pedido repetido não
 vira dois, e isolamento entre lojas testado nos dois sentidos.
 
@@ -175,7 +180,7 @@ Desde 17/12/2026 a página segue o modelo enviado naquele dia, na mesma letra
 - **Cabeçalho**: uma faixa fina no tom de fundo da loja com "Escolha suas
   peças e finalize pelo WhatsApp" (só aparece se a loja tem WhatsApp); embaixo,
   a barra branca que fica grudada no alto, com logo e nome, o menu de
-  categorias (com "Tudo" sublinhado quando nada está filtrado), a lupa que abre
+  tópicos (com "Início" sublinhado quando nada está filtrado), a lupa que abre
   a busca e o botão "Sacola" vazado. No celular, logo, lupa e sacola ficam numa
   linha e o menu rola de lado embaixo.
 - **Capa**: com banner cadastrado, a foto vai de ponta a ponta com o logo e a
@@ -196,18 +201,70 @@ largura de leitura. Cada link do rodapé tem pelo menos 40 px de altura, para o
 dedo acertar no celular.
 
 O visual e o comportamento ficam guardados no navegador por um ano, para a
-loja abrir rápido. Com um número de versão escrito na mão, quem já tinha
+loja abrir rápido, mas só quando a versão pedida é a desta cópia; versão que
+não bate volta com `no-store`, para uma cópia antiga respondendo durante a
+troca não prender o visual velho por um ano. Com um número de versão escrito na mão, quem já tinha
 visitado continuava um ano vendo o visual antigo. Agora a versão **sai do
 próprio conteúdo** dos dois arquivos (`assinatura(ESTILO + NAVEGADOR)`):
 mudou uma vírgula, o endereço `/assets/estilo.css?v=…` muda junto e o
 navegador baixa o novo na hora, sem ninguém precisar limpar nada.
 
-## Dois detalhes que já travaram a compra
+## Menu da loja
+
+A lista do menu fica na configuração `MENU_DAS_LOJAS` do worker (painel da
+Cloudflare). A Fashion Kids usa Início, Homens, Mulheres, Sapatos e Ofertas.
+
+- Cada tópico filtra pela **categoria do produto com o mesmo nome**. Maiúscula
+  e minúscula não importam; acento importa ("Calcado" não é "Calçado").
+- **Ofertas** não é categoria: mostra as peças com preço promocional ativo.
+- Tópico sem peça ainda mostra "Ainda não tem peças em …" e o botão "Ver todas
+  as peças", nunca tela em branco.
+
+## Sistema de interface
+
+Cinco peças, as mesmas em todas as telas:
+
+1. **Reação antes do clique.** Com mouse, o botão sobe um fio e escurece ao
+   passar por cima; ao apertar, afunda um pouco. Passar o mouse (ou encostar o
+   dedo) num tópico do menu já começa a buscar as peças, então o clique chega
+   com a resposta pronta. Tópico já visto volta na hora, sem buscar de novo.
+2. **Esqueleto.** Se a vitrine demora mais que um instante, aparecem cartões
+   cinza no formato dos de verdade. A sacola abre com duas linhas assim
+   enquanto confere preço e estoque no servidor.
+3. **Aviso rápido.** "Sandália · Preto · 32 foi para a sacola." com atalho
+   "Ver sacola"; "… saiu da sacola." com "Desfazer". Some sozinho (3,5 s, ou
+   6 s quando tem botão), espera enquanto o mouse está em cima, no máximo dois
+   ao mesmo tempo, e no celular fica acima do botão da sacola.
+4. **Janela de decisão.** Tirar uma peça pergunta antes ("Tirar da sacola?",
+   com Manter e Tirar). O foco começa em Manter; Esc e toque fora contam como
+   manter. O "−" na quantidade 1 abre a mesma pergunta em vez de não fazer nada.
+5. **Vazio com próximo passo.** Sacola vazia diz o que fazer, tem "Ver as
+   peças" e atalhos para os tópicos. Vitrine sem resultado oferece "Ver todas
+   as peças"; sem internet, "Tentar de novo".
+
+A opção escolhida (cor, tamanho) fica em bege (`--escolhido`) com contorno
+escuro, em vez de preto: a bolinha da cor continua visível.
+
+## Detalhes que já travaram a compra
 
 Quando a loja tem domínio próprio, o `base` é vazio, e `href="${base}"` vira um
 link vazio: o navegador só recarrega a página em que a pessoa está. Todo link
 para a tela inicial passa pela função `inicio(base)`, que devolve `/` nesse
 caso. A página do produto e a sacola também têm um link de voltar escrito.
+
+Na sacola, cada peça era identificada por `produto|variação`, mas a chave da
+variação já tem barra (`preto|32`). Separando pela barra, a peça nunca era
+achada: "+", "−", quantidade digitada e "Tirar da sacola" não faziam nada em
+peça com cor e tamanho. Agora produto e variação vão em atributos separados
+(`data-produto`, `data-variacao`).
+
+Com `base` vazio, trocar o endereço da barra para `""` não muda nada: depois de
+"Ofertas", tocar em "Início" mostrava as peças mas deixava `?ofertas=1`, e
+recarregar voltava para Ofertas. O endereço usa `/` quando a base é vazia.
+
+A página proíbe estilo escrito dentro da tag (`style="…"`), por segurança.
+Por isso a cor da bolinha vai num bloco `<style>` com a mesma chave da página,
+e nada no HTML usa `style=`.
 
 Quem decide se uma cor ou um tamanho pode ser vendido é o campo `disponivel`,
 que o banco já devolve pronto. A quantidade só aparece quando a loja escolhe

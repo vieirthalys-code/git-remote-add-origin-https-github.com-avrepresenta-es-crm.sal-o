@@ -16,6 +16,7 @@ export const ESTILO = `
   --aviso:#d4edfb;
   --aviso-tinta:#1f3746;
   --foco:#2b6e93;
+  --escolhido:#efe6d6;
   --largura:104rem;
   --respiro:clamp(1rem,3.5vw,4.5rem);
   --entre-blocos:clamp(1.1rem,2.8vw,3rem);
@@ -251,7 +252,9 @@ button,input,select,textarea{font:inherit;color:inherit}
   background:var(--papel);border-radius:var(--raio);cursor:pointer;display:inline-flex;align-items:center;gap:.5rem
 }
 .opcao:hover:not(:disabled){border-color:var(--tinta)}
-.opcao[aria-pressed="true"]{background:var(--tinta);color:var(--papel);border-color:var(--tinta)}
+/* a opcao escolhida fica em bege com contorno firme, em vez de preto: a
+   bolinha da cor continua aparecendo e a letra escura segue facil de ler */
+.opcao[aria-pressed="true"]{background:var(--escolhido);color:var(--tinta);border-color:var(--tinta);box-shadow:inset 0 0 0 1px var(--tinta);font-weight:500}
 .opcao:disabled{opacity:.45;cursor:not-allowed;text-decoration:line-through}
 .bolinha{width:1rem;height:1rem;border-radius:999px;border:1px solid rgba(0,0,0,.25);flex:none}
 .quantidade{display:inline-flex;align-items:center;border:1px solid var(--linha-controle);border-radius:var(--raio);overflow:hidden}
@@ -361,7 +364,101 @@ body.com-carrinho .creditos{padding-bottom:calc(5.5rem + env(safe-area-inset-bot
 .aviso-pagina h1{font-size:1.5rem;font-weight:500;margin:0 0 .6rem;letter-spacing:-.01em}
 .aviso-pagina p{color:var(--apagado);margin:0 0 1.2rem}
 
+/* ---------- pecas soltas que antes tinham estilo na propria tag ---------- */
+.paginacao{display:flex;flex-wrap:wrap;gap:.6rem;padding-bottom:var(--entre-blocos)}
+.paginacao .chip{display:inline-grid;place-items:center;min-width:var(--area-toque);text-decoration:none}
+.sacola-titulo{margin:0 0 1rem;font-size:clamp(1.4rem,3vw,1.9rem);font-weight:500;letter-spacing:-.02em}
+
+/* ---------- 1. reacao antes do clique ----------
+   Com mouse, o botao sobe um fio e escurece ao passar por cima; ao apertar,
+   afunda um pouco. No celular nao ha "passar por cima", so o afundar. */
+.botao,.chip,.opcao,.botao-icone,.botao-sacola,.carrinho,.quantidade button,.tirar,.miniaturas button,.botao-zap,.aviso-acao,.aviso-fechar{
+  transition:background-color .16s ease,border-color .16s ease,color .16s ease,box-shadow .16s ease,transform .12s ease
+}
+@media (hover:hover){
+  .botao:hover:not(:disabled),.botao-sacola:hover,.carrinho:hover{transform:translateY(-1px);box-shadow:0 .45rem 1rem -.55rem rgba(32,32,30,.55)}
+  .carrinho:hover{box-shadow:0 .55rem 1.5rem rgba(0,0,0,.3)}
+  .chip:hover,.opcao:hover:not(:disabled){transform:translateY(-1px)}
+  .menu .chip:hover{transform:none;color:var(--tinta)}
+  .menu .chip:hover::after{content:"";position:absolute;left:.8rem;right:.8rem;bottom:.35rem;height:2px;background:var(--linha-controle);border-radius:2px}
+  .menu .chip[aria-pressed="true"]:hover::after{background:var(--tinta)}
+}
+.botao:active:not(:disabled),.chip:active,.opcao:active:not(:disabled),.botao-icone:active,.botao-sacola:active,
+.carrinho:active,.quantidade button:active:not(:disabled),.miniaturas button:active,.aviso-acao:active{transform:scale(.97);box-shadow:none}
+.menu .chip:active{transform:none;color:var(--tinta)}
+
+/* ---------- 2. esqueleto: a espera com forma ---------- */
+.esqueleto{
+  display:block;border-radius:var(--raio);
+  background:linear-gradient(90deg,var(--moldura) 0%,var(--superficie) 45%,var(--moldura) 90%) 0 0/220% 100%;
+  animation:brilho 1.3s ease-in-out infinite
+}
+@keyframes brilho{from{background-position:100% 0}to{background-position:-120% 0}}
+.esq-foto{aspect-ratio:4/5;border-radius:0;border-bottom:1px solid var(--linha)}
+.esq-linha{height:.8rem;margin:.35rem 0;width:78%}
+.esq-linha.curta{width:46%}
+.esq-linha.preco{width:34%;height:1rem;margin-top:auto}
+.esq-linha.botoes{width:9rem;height:var(--area-toque);margin-top:.8rem}
+.esq-texto{display:inline-block;width:7rem;height:.8rem;vertical-align:middle}
+.esqueleto-cartao{pointer-events:none}
+.esqueleto-cartao:hover{transform:none;box-shadow:none;border-color:var(--linha)}
+.esqueleto-item .foto{border:0}
+[data-resultado][aria-busy="true"] .grade:not([aria-hidden]){opacity:.55;transition:opacity .2s ease}
+.itens[aria-busy="true"]:not(:has(.esqueleto-item)) .item{opacity:.6;transition:opacity .2s ease}
+
+/* ---------- 3. aviso rapido ---------- */
+.avisos{
+  position:fixed;z-index:40;left:50%;transform:translateX(-50%);
+  bottom:calc(1rem + env(safe-area-inset-bottom,0px));
+  width:min(26rem,calc(100% - 2rem));display:flex;flex-direction:column;gap:.5rem;pointer-events:none
+}
+body.com-carrinho .avisos{bottom:calc(5.1rem + env(safe-area-inset-bottom,0px))}
+.aviso{
+  pointer-events:auto;display:flex;align-items:center;gap:.4rem .75rem;
+  padding:.55rem .55rem .55rem 1rem;border-radius:var(--raio-cartao);
+  background:var(--tinta);color:var(--papel);font-size:.94rem;line-height:1.35;
+  box-shadow:0 .7rem 1.8rem -.6rem rgba(0,0,0,.45);
+  opacity:0;transform:translateY(.6rem);transition:opacity .22s ease,transform .22s ease
+}
+.aviso.aberto{opacity:1;transform:none}
+.aviso>span{flex:1;min-width:0;padding-block:.35rem}
+.aviso-acao{
+  flex:none;display:inline-flex;align-items:center;min-height:2.5rem;padding:0 .8rem;border-radius:var(--raio);
+  border:1px solid rgba(255,255,255,.35);background:none;color:var(--papel);font-weight:500;text-decoration:none;cursor:pointer;white-space:nowrap
+}
+.aviso-acao:hover{background:var(--papel);color:var(--tinta);border-color:var(--papel)}
+.aviso-fechar{flex:none;width:2.5rem;height:2.5rem;border:0;border-radius:999px;background:none;color:var(--papel);opacity:.75;cursor:pointer;font-size:1.3rem;line-height:1}
+.aviso-fechar:hover{opacity:1;background:rgba(255,255,255,.12)}
+.aviso :focus-visible{outline-color:var(--papel)}
+
+/* ---------- 4. janela de decisao ---------- */
+.modal{
+  width:min(25rem,calc(100% - 2rem));padding:0;border:0;border-radius:var(--raio-cartao);
+  background:var(--papel);color:var(--tinta);box-shadow:0 1.4rem 3rem -1rem rgba(0,0,0,.45);
+  animation:entrar .18s ease
+}
+.modal::backdrop{background:rgba(32,32,30,.48);animation:aparecer .18s ease}
+.modal.fechando{opacity:0;transform:scale(.97);transition:opacity .14s ease,transform .14s ease}
+.modal-miolo{padding:1.4rem 1.4rem 1.2rem}
+.modal h2{margin:0 0 .45rem;font-size:1.2rem;font-weight:500;letter-spacing:-.01em}
+.modal p{margin:0 0 1.3rem;color:var(--apagado)}
+.modal-acoes{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:.6rem}
+.modal-acoes .botao{flex:1 1 8rem}
+@keyframes entrar{from{opacity:0;transform:translateY(.5rem) scale(.98)}to{opacity:1;transform:none}}
+@keyframes aparecer{from{opacity:0}to{opacity:1}}
+
+/* ---------- 5. vazio com proximo passo ---------- */
+.vazio .botao{margin-top:.4rem}
+.vazio-sacola{max-width:30rem;padding-top:2rem}
+.vazio-sacola>svg{color:var(--linha-controle);margin-bottom:.9rem}
+.atalhos{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;margin-top:1.6rem;padding-top:1.2rem;border-top:1px solid var(--linha)}
+.atalhos span{width:100%;font-size:.9rem}
+.atalhos .chip{display:inline-flex;align-items:center;text-decoration:none;color:var(--tinta)}
+
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.01ms !important;transition-duration:.01ms !important}
+  .esqueleto{animation:none}
+  .botao:hover,.chip:hover,.opcao:hover,.botao-sacola:hover,.carrinho:hover,
+  .botao:active,.chip:active,.opcao:active,.botao-sacola:active,.carrinho:active{transform:none}
 }
 `;

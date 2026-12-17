@@ -33,7 +33,8 @@ const ambiente = {
   LOJA_PADRAO: "av-representacoes",
   BANCO_URL: process.env.BANCO_URL || "finge://local",
   DOMINIOS_DAS_LOJAS: process.env.DOMINIOS_DAS_LOJAS || "",
-  EMPRESAS_DAS_LOJAS: process.env.EMPRESAS_DAS_LOJAS || ""
+  EMPRESAS_DAS_LOJAS: process.env.EMPRESAS_DAS_LOJAS || "",
+  MENU_DAS_LOJAS: process.env.MENU_DAS_LOJAS || ""
 };
 
 const servidor = createServer(async (req, res) => {

@@ -102,23 +102,54 @@ const ICONE_BUSCA = `<svg class="icone" width="20" height="20" viewBox="0 0 24 2
 
 const ICONE_WHATS = `<svg class="icone-aviso" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M12 2.2a9.75 9.75 0 0 0-8.3 14.86L2.3 21.8l4.86-1.36A9.75 9.75 0 1 0 12 2.2Zm0 1.8a7.95 7.95 0 1 1-4.1 14.76l-.3-.18-2.6.73.74-2.54-.2-.31A7.95 7.95 0 0 1 12 4Zm-3.3 3.6c-.17 0-.44.06-.67.31-.23.25-.88.86-.88 2.1s.9 2.44 1.03 2.6c.13.18 1.76 2.8 4.33 3.82 2.14.84 2.58.68 3.04.63.46-.04 1.49-.6 1.7-1.19.21-.59.21-1.09.15-1.2-.06-.1-.23-.16-.48-.29-.25-.12-1.49-.73-1.72-.81-.23-.09-.4-.13-.56.12-.17.25-.65.8-.79.97-.15.17-.29.19-.54.06-.25-.12-1.06-.39-2.02-1.24-.75-.66-1.25-1.48-1.4-1.73-.14-.25-.01-.38.11-.5.11-.12.25-.3.37-.44.13-.15.17-.25.25-.42.09-.17.04-.31-.02-.44-.06-.12-.55-1.37-.76-1.87-.2-.49-.4-.42-.55-.43h-.47Z"/></svg>`;
 
-/* O menu de categorias. Na vitrine sao botoes, porque o filtro acontece ali
-   mesmo, sem recarregar; nas outras telas sao links que levam de volta para a
-   vitrine ja filtrada. A classe "chip" fica nos dois casos, porque e por ela
-   que o navegador.js reconhece o filtro. */
-function menuCategorias(base, categorias, atual, naVitrine) {
-  const lista = categorias || [];
-  if (!lista.length) return "";
-  const itens = [""].concat(lista).map((c) => {
-    const ligado = (c || "") === (atual || "");
-    const rotulo = c || "Tudo";
+function semAcento(t) {
+  return String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+}
+
+/* Os topicos do menu. Comeca sempre no Inicio. Se a loja tem uma lista fixa
+   (MENU_DAS_LOJAS no painel da Cloudflare), ela manda, mesmo que um topico
+   ainda nao tenha peca; senao entram as categorias dos produtos publicados.
+   "Ofertas" e especial: mostra as pecas com preco promocional valendo. */
+export function itensDoMenu(categorias, menuFixo) {
+  const lista = Array.isArray(menuFixo) && menuFixo.length ? menuFixo : (categorias || []);
+  const vistos = new Set();
+  const itens = [{ rotulo: "Início", categoria: "", ofertas: false }];
+  for (const bruto of lista) {
+    const rotulo = String(bruto || "").trim().slice(0, 40);
+    const chave = semAcento(rotulo);
+    if (!rotulo || vistos.has(chave) || chave === "inicio" || chave === "tudo") continue;
+    vistos.add(chave);
+    itens.push(chave === "ofertas"
+      ? { rotulo: "Ofertas", categoria: "", ofertas: true }
+      : { rotulo, categoria: rotulo, ofertas: false });
+  }
+  return itens;
+}
+
+function enderecoDoItem(base, item) {
+  if (item.ofertas) return `${inicio(base)}?ofertas=1`;
+  return item.categoria ? `${inicio(base)}?categoria=${encodeURIComponent(item.categoria)}` : inicio(base);
+}
+
+function itemLigado(item, atual) {
+  const a = atual || {};
+  if (item.ofertas || a.ofertas) return !!(item.ofertas && a.ofertas);
+  return semAcento(item.categoria) === semAcento(a.categoria);
+}
+
+/* Na vitrine os topicos sao botoes, porque o filtro acontece ali mesmo, sem
+   recarregar; nas outras telas sao links que levam de volta para a vitrine
+   ja filtrada. A classe "chip" fica nos dois casos, porque e por ela que o
+   navegador.js reconhece o filtro. */
+function menuDaLoja(base, itens, atual, naVitrine) {
+  if (!itens || itens.length < 2) return "";
+  const html = itens.map((item) => {
     if (naVitrine) {
-      return `<button type="button" class="chip" data-categoria="${escapar(c)}" aria-pressed="${ligado ? "true" : "false"}">${escapar(rotulo)}</button>`;
+      return `<button type="button" class="chip" data-categoria="${escapar(item.categoria)}"${item.ofertas ? ` data-ofertas="1"` : ""} aria-pressed="${itemLigado(item, atual) ? "true" : "false"}">${escapar(item.rotulo)}</button>`;
     }
-    const endereco = c ? `${inicio(base)}?categoria=${encodeURIComponent(c)}` : inicio(base);
-    return `<a class="chip" href="${escapar(endereco)}">${escapar(rotulo)}</a>`;
+    return `<a class="chip" href="${escapar(enderecoDoItem(base, item))}">${escapar(item.rotulo)}</a>`;
   }).join("");
-  return `<nav class="menu" aria-label="Categorias">${itens}</nav>`;
+  return `<nav class="menu" aria-label="Categorias">${html}</nav>`;
 }
 
 /* O cabecalho tem tres andares: o recado de como se compra aqui, que rola
@@ -127,7 +158,7 @@ function menuCategorias(base, categorias, atual, naVitrine) {
 function topo(loja, base, opcoes) {
   const o = opcoes || {};
   const logo = marcaDaLoja(loja, base, "logo");
-  const menu = menuCategorias(base, o.categorias, o.categoria, !!o.vitrine);
+  const menu = menuDaLoja(base, o.menu, o.atual, !!o.vitrine);
   const busca = o.vitrine
     ? `<input type="search" name="busca" placeholder="Buscar produto" value="${escapar(o.busca || "")}" data-busca autocomplete="off">`
     : `<input type="search" name="busca" placeholder="Buscar produto" data-busca-link data-base="${escapar(inicio(base))}" autocomplete="off">`;
@@ -172,7 +203,7 @@ function carrinho(base) {
    quem fez o site. O que a loja ainda nao preencheu simplesmente nao aparece. */
 const ICONE_SACOLA_GRANDE = `<svg class="icone-grande" width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5.6 7.6h12.8l-1.1 12.1a1.6 1.6 0 0 1-1.6 1.4H8.3a1.6 1.6 0 0 1-1.6-1.4Z"/><path d="M8.9 10.2V6.9a3.1 3.1 0 0 1 6.2 0v3.3"/></svg>`;
 
-function rodape(loja, base, categorias) {
+function rodape(loja, base, menu) {
   const logo = marcaDaLoja(loja, base, "logo");
   const colunas = [];
 
@@ -183,9 +214,8 @@ function rodape(loja, base, categorias) {
       ${loja.chamada ? `<p class="rodape-frase">${escapar(loja.chamada)}</p>` : ""}
     </div>`);
 
-  const atalhos = [`<li><a href="${escapar(inicio(base))}">Início</a></li>`].concat(
-    (categorias || []).map((c) =>
-      `<li><a href="${escapar(`${inicio(base)}?categoria=${encodeURIComponent(c)}`)}">${escapar(c)}</a></li>`));
+  const atalhos = (menu && menu.length ? menu : [{ rotulo: "Início", categoria: "", ofertas: false }]).map((item) =>
+    `<li><a href="${escapar(enderecoDoItem(base, item))}">${escapar(item.rotulo)}</a></li>`);
   colunas.push(`<nav class="rodape-bloco rodape-explore" aria-labelledby="rodape-explore"><h2 id="rodape-explore">Explore</h2><ul>${atalhos.join("")}</ul></nav>`);
 
   colunas.push(`<div class="rodape-bloco"><h2>Como comprar</h2><p class="rodape-passo">${ICONE_SACOLA_GRANDE}<span>${loja.whatsapp
@@ -259,18 +289,28 @@ function cartao(p, base) {
 /* O miolo da vitrine. Fica numa funcao propria porque a busca e as categorias
    pedem so este pedaco de volta, sem a pagina inteira. */
 export function blocoVitrine({ produtos, total, filtros, base }) {
+  const verTudo = `<p><a class="botao vazado" href="${escapar(inicio(base))}">Ver todas as peças</a></p>`;
   if (!produtos.length) {
-    return `<div class="vazio"><h2>Nada por aqui ainda</h2><p>${filtros.busca || filtros.categoria
-      ? "Nenhum produto com esse filtro. Tente limpar a busca ou escolher outra categoria."
-      : "A loja ainda n\u00e3o publicou produtos. Volte daqui a pouco."}</p></div>`;
+    if (filtros.busca) {
+      return `<div class="vazio"><h2>Nada encontrado para \u201c${escapar(filtros.busca)}\u201d</h2><p>Tente outra palavra ou veja todas as peças da loja.</p>${verTudo}</div>`;
+    }
+    if (filtros.promocao) {
+      return `<div class="vazio"><h2>Nenhuma peça em oferta agora</h2><p>Quando uma peça entrar em promoção, ela aparece aqui.</p>${verTudo}</div>`;
+    }
+    if (filtros.categoria) {
+      return `<div class="vazio"><h2>Ainda não tem peças em ${escapar(filtros.categoria)}</h2><p>Logo chegam novidades. Enquanto isso, veja o que já está na loja.</p>${verTudo}</div>`;
+    }
+    return `<div class="vazio"><h2>Nada por aqui ainda</h2><p>A loja ainda n\u00e3o publicou produtos. Volte daqui a pouco.</p></div>`;
   }
   return `<p class="contagem" data-contagem>${total} ${total === 1 ? "produto" : "produtos"}` +
+    `${filtros.promocao ? " em oferta" : filtros.categoria ? ` em ${escapar(filtros.categoria)}` : ""}` +
     `${filtros.busca ? ` para \u201c${escapar(filtros.busca)}\u201d` : ""}</p>` +
     `<ul class="grade" data-grade>${produtos.map((p) => cartao(p, base)).join("")}</ul>`;
 }
 
 export function paginaLoja(dados) {
-  const { loja, produtos, categorias, total, pagina, limite, filtros, base, canonica, origem } = dados;
+  const { loja, produtos, categorias, menuFixo, total, pagina, limite, filtros, base, canonica, origem } = dados;
+  const menu = itensDoMenu(categorias, menuFixo);
   const titulo = filtros.categoria
     ? `${filtros.categoria} — ${loja.titulo}`
     : `${loja.titulo}${loja.chamada ? " — " + loja.chamada : ""}`;
@@ -298,9 +338,9 @@ export function paginaLoja(dados) {
 
   const paginas = Math.max(1, Math.ceil(total / limite));
   const navPaginas = paginas > 1
-    ? `<nav class="faixa" aria-label="Páginas" style="padding-bottom:var(--entre-blocos);display:flex;gap:.6rem;flex-wrap:wrap">
+    ? `<nav class="faixa paginacao" aria-label="Páginas">
         ${Array.from({ length: paginas }, (_, i) => i + 1).map((n) =>
-          `<a class="chip" aria-pressed="${n === pagina ? "true" : "false"}" href="${escapar(inicio(base))}?pagina=${n}${filtros.categoria ? "&categoria=" + encodeURIComponent(filtros.categoria) : ""}${filtros.busca ? "&busca=" + encodeURIComponent(filtros.busca) : ""}">${n}</a>`).join("")}
+          `<a class="chip" aria-pressed="${n === pagina ? "true" : "false"}" href="${escapar(inicio(base))}?pagina=${n}${filtros.categoria ? "&categoria=" + encodeURIComponent(filtros.categoria) : ""}${filtros.promocao ? "&ofertas=1" : ""}${filtros.busca ? "&busca=" + encodeURIComponent(filtros.busca) : ""}">${n}</a>`).join("")}
        </nav>`
     : "";
 
@@ -329,20 +369,21 @@ export function paginaLoja(dados) {
       </section>`;
 
   return cabecalhoDaLoja(loja, base, titulo, descricao, canonica, imagemSocial) +
-    topo(loja, base, { vitrine: true, categorias, categoria: filtros.categoria || "", busca: filtros.busca || "" }) +
+    topo(loja, base, { vitrine: true, menu, atual: { categoria: filtros.categoria || "", ofertas: !!filtros.promocao }, busca: filtros.busca || "" }) +
     `<main id="conteudo">
       ${capa}
       <div class="faixa" data-resultado>${corpo}</div>
       ${navPaginas}
     </main>` +
-    rodape(loja, base, categorias) +
+    rodape(loja, base, menu) +
     carrinho(base) +
     `<script type="application/ld+json">${JSON.stringify(listaJson).replace(/</g, "\\u003c")}</script>` +
     fim({ pagina: "loja", loja: { slug: loja.slug, titulo: loja.titulo, whatsapp: loja.whatsapp }, base });
 }
 
 export function paginaProduto(dados) {
-  const { loja, produto: p, base, canonica, origem, categorias } = dados;
+  const { loja, produto: p, base, canonica, origem, categorias, menuFixo } = dados;
+  const menu = itensDoMenu(categorias, menuFixo);
   const titulo = `${p.nome} — ${loja.titulo}`;
   const descricao = (p.descricao || `${p.nome}${p.categoria ? " · " + p.categoria : ""} no catálogo de ${loja.titulo}.`).slice(0, 300);
   const temFoto = p.imagens && p.imagens.length;
@@ -359,11 +400,14 @@ export function paginaProduto(dados) {
   const cores = [...new Set((p.variacoes || []).map((v) => v.cor).filter(Boolean))];
   const tamanhos = [...new Set((p.variacoes || []).map((v) => v.tamanho).filter(Boolean))];
 
+  const tintas = [];
   const blocoCores = cores.length
-    ? `<fieldset class="escolha"><legend>Cor</legend><div class="opcoes" data-grupo="cor">${cores.map((c) => {
-        const hex = (p.variacoes.find((v) => v.cor === c) || {}).hex || "";
-        return `<button type="button" class="opcao" data-valor="${escapar(c)}" aria-pressed="false">${hex ? `<span class="bolinha" style="background:${escapar(hex)}"></span>` : ""}${escapar(c)}</button>`;
-      }).join("")}</div></fieldset>`
+    ? `<fieldset class="escolha"><legend>Cor</legend><div class="opcoes" data-grupo="cor">${cores.map((c, i) => {
+        const hex = String((p.variacoes.find((v) => v.cor === c) || {}).hex || "").trim();
+        const valida = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(hex);
+        if (valida) tintas.push(`.bolinha[data-tinta="${i}"]{background:${hex}}`);
+        return `<button type="button" class="opcao" data-valor="${escapar(c)}" aria-pressed="false">${valida ? `<span class="bolinha" data-tinta="${i}"></span>` : ""}${escapar(c)}</button>`;
+      }).join("")}</div></fieldset>${tintas.length ? `<style>${tintas.join("")}</style>` : ""}`
     : "";
 
   const blocoTamanhos = tamanhos.length
@@ -389,7 +433,7 @@ export function paginaProduto(dados) {
   };
 
   return cabecalhoDaLoja(loja, base, titulo, descricao, canonica, imagemSocial) +
-    topo(loja, base, { categorias }) +
+    topo(loja, base, { menu }) +
     `<main id="conteudo" class="faixa produto">
       <p class="volta"><a href="${escapar(inicio(base))}">Voltar ao catálogo</a></p>
       ${galeria}
@@ -417,28 +461,32 @@ export function paginaProduto(dados) {
           ? `<p class="estoque">Últimas ${p.quantidade_disponivel} unidades.</p>` : ""}
       </div>
     </main>` +
-    rodape(loja, base, categorias) +
+    rodape(loja, base, menu) +
     carrinho(base) +
     `<script type="application/ld+json">${JSON.stringify(produtoJson).replace(/</g, "\\u003c")}</script>` +
     fim({ pagina: "produto", loja: { slug: loja.slug, titulo: loja.titulo, whatsapp: loja.whatsapp }, base,
-      produto: { id: p.id, variacoes: p.variacoes || [] } });
+      produto: { id: p.id, nome: p.nome, variacoes: p.variacoes || [] } });
 }
 
 export function paginaSacola(dados) {
-  const { loja, base, canonica, categorias } = dados;
+  const { loja, base, canonica, categorias, menuFixo } = dados;
+  const menu = itensDoMenu(categorias, menuFixo);
   const semWhatsapp = !loja.whatsapp;
   return cabecalhoDaLoja(loja, base, `Sacola — ${loja.titulo}`, `Confira os itens e finalize pelo WhatsApp.`, canonica, "") +
     `<meta name="robots" content="noindex">` +
-    topo(loja, base, { categorias }) +
+    topo(loja, base, { menu }) +
     `<main id="conteudo" class="faixa sacola">
       <p class="volta"><a href="${escapar(inicio(base))}">Continuar escolhendo</a></p>
       <section>
-        <h1 style="margin:0 0 1rem;font-size:clamp(1.4rem,3vw,1.9rem);font-weight:500;letter-spacing:-.02em">Sua sacola</h1>
-        <ul class="itens" data-itens></ul>
-        <div class="vazio" data-sacola-vazia hidden>
-          <h2>A sacola está vazia</h2>
-          <p>Escolha os produtos no catálogo e eles aparecem aqui.</p>
-          <p><a class="botao" href="${escapar(inicio(base))}">Ver o catálogo</a></p>
+        <h1 class="sacola-titulo">Sua sacola</h1>
+        <ul class="itens" data-itens aria-busy="true">${esqueletoDaSacola()}</ul>
+        <div class="vazio vazio-sacola" data-sacola-vazia hidden>
+          ${ICONE_SACOLA_GRANDE}
+          <h2>Sua sacola está vazia</h2>
+          <p>Escolha uma peça, toque em "Adicionar à sacola" e ela aparece aqui.</p>
+          <p><a class="botao" href="${escapar(inicio(base))}">Ver as peças</a></p>
+          ${menu.length > 1 ? `<nav class="atalhos" aria-label="Ir direto para"><span>Ou vá direto para</span>${menu.slice(1).map((item) =>
+            `<a class="chip" href="${escapar(enderecoDoItem(base, item))}">${escapar(item.rotulo)}</a>`).join("")}</nav>` : ""}
         </div>
       </section>
       <aside class="resumo" data-resumo hidden>
@@ -456,8 +504,13 @@ export function paginaSacola(dados) {
           : `<p class="obs">Nada é cobrado aqui. Ao finalizar, abrimos o WhatsApp da loja com o pedido escrito, e o combinado de pagamento e entrega é feito na conversa.</p>`}
       </aside>
     </main>` +
-    rodape(loja, base, categorias) +
+    rodape(loja, base, menu) +
     fim({ pagina: "sacola", loja: { slug: loja.slug, titulo: loja.titulo, whatsapp: loja.whatsapp }, base });
+}
+
+function esqueletoDaSacola() {
+  const linha = `<li class="item esqueleto-item" aria-hidden="true"><div class="foto esqueleto"></div><div><span class="esqueleto esq-linha"></span><span class="esqueleto esq-linha curta"></span><span class="esqueleto esq-linha botoes"></span></div></li>`;
+  return linha + linha;
 }
 
 export function paginaAviso({ titulo, texto, acao }) {

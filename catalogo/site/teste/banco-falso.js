@@ -21,6 +21,7 @@ export async function vitrine(_sql, slug, filtros) {
   if (f.produto_id) lista = lista.filter((p) => p.id === f.produto_id);
   if (f.categoria) lista = lista.filter((p) => semAcento(p.categoria) === semAcento(f.categoria));
   if (f.busca) lista = lista.filter((p) => semAcento(p.nome).includes(semAcento(f.busca)));
+  if (f.promocao) lista = lista.filter((p) => p.em_promocao);
   const limite = Math.min(48, Math.max(1, Number(f.limite) || 24));
   const pagina = Math.max(1, Number(f.pagina) || 1);
   const total = lista.length;
