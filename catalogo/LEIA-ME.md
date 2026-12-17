@@ -5,6 +5,26 @@ tamanho e quantidade, monta uma sacola e manda o pedido para o WhatsApp da loja.
 Não tem pagamento e não tem login de cliente.
 
 **No ar em:** https://catalogo.avtecnologias.com.br/av-representacoes
+**Fashion Kids:** https://fashionkids.catalogo.avtecnologias.com.br
+
+## O endereço de cada loja
+
+Cada loja aprovada ganha um nome embaixo do domínio da AV, de graça e em dois
+minutos. Não precisa comprar domínio nem mexer no domínio do cliente.
+
+| Loja | Endereço |
+| --- | --- |
+| AV Representações | `catalogo.avtecnologias.com.br/av-representacoes` |
+| Fashion Kids | `fashionkids.catalogo.avtecnologias.com.br` |
+
+Funciona assim: o nome vira um *domínio de worker* na Cloudflare, que ganha
+certificado próprio (até com dois níveis, como `fashionkids.catalogo...`, que o
+certificado automático do plano Free sozinho não cobriria), e entra no mapa
+`DOMINIOS_DAS_LOJAS` apontando para o apelido da loja. Sem o mapa, o domínio
+novo cai no redirecionamento padrão e mostra o catálogo da loja errada — esse é
+o passo que não pode ser esquecido.
+
+Pelo caminho (`/apelido-da-loja`) também continua funcionando sempre.
 
 ## O que é cada coisa
 
