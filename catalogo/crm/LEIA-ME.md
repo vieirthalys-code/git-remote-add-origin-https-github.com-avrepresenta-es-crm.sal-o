@@ -57,8 +57,13 @@ inteira e não de um produto:
 - **Nome da loja** e **Frase de abertura** — o que aparece no topo do site.
 - **Sobre a loja** e **Trocas e devoluções** — os dois textos do rodapé.
 - **Logo** e **Banner** — escolhe a imagem do computador; a própria página
-  encolhe antes de mandar (320 px o logo, 1400 px o banner), igual à foto do
-  produto. Tem **Tirar** para voltar a ficar sem.
+  encolhe antes de mandar (320 px o logo, 1400 px o banner). Tem **Tirar**
+  para voltar a ficar sem. O encolhedor daqui **não** é o do sistema: o do
+  sistema entrega sempre JPEG, que não guarda transparência, e logo de PNG
+  vazado virava um quadrado branco aparecendo no rodapé bege do site. O
+  `avLojaEncolher` olha os pontos da imagem e só vira JPEG quando não há
+  transparência nenhuma; se o navegador não deixar ler os pontos, guarda em
+  PNG, que no pior caso fica maior mas nunca estragado.
 - **Cores** — letra, fundo e destaque, com um pedaço de vitrine de mentira ao
   lado que muda na hora, para a pessoa ver antes de salvar.
 - **WhatsApp dos pedidos** — não se digita aqui. Vem do número ligado na
@@ -88,19 +93,32 @@ Os remendos deste módulo estão em `remendos.mjs`, no fim do array
 
 ## Refazer ou mexer
 
+**Cuidado com o primeiro passo.** Baixar o `av-fix-catalogo.js` do CRM **não**
+traz mais o arquivo de origem: o worker remenda antes de entregar, então o que
+vem pela rede já está remendado e nenhuma âncora casa. Quem devolve o original
+é o `tirar-remendos.mjs`, desfazendo um por um os remendos **que estão no ar**
+— os do git, não os que você acabou de escrever.
+
 ```bash
 cd catalogo/crm
-curl -s https://crmvendas.avtecnologias.com.br/av-fix-catalogo.js -o av-fix-catalogo.js
+curl -s https://crmvendas.avtecnologias.com.br/av-fix-catalogo.js -o av-fix-servido.js
 curl -s https://crmvendas.avtecnologias.com.br/catalogo.html -o pagina-catalogo.html   # precisa estar logado
+git show HEAD:catalogo/crm/remendos.mjs > remendos-no-ar.mjs
+node tirar-remendos.mjs ./remendos-no-ar.mjs   # escreve av-fix-catalogo.js, o original de 75 KB
 node aplicar.mjs        # confere que cada âncora casa 1 vez e gera o arquivo remendado
 node --check av-fix-catalogo-remendado.js
 node montar-teste.mjs   # monta a página de teste
 python3 -m http.server 8799 --bind 127.0.0.1 &
 node verificar.mjs      # 33 conferências no navegador (a seção do cadastro)
 node edicao-rapida.mjs  # 57 conferências no navegador (os dois botões)
-node loja.mjs           # 54 conferências no navegador (a tela da loja)
+node loja.mjs           # 57 conferências no navegador (a tela da loja)
 node gerar.mjs          # escreve novo-trecho.txt e mostra a impressão digital
 ```
+
+O `tirar-remendos.mjs` só escreve se, remendando de volta, der **byte a byte**
+o mesmo arquivo que a produção serve. Se algum texto trocado não aparecer
+exatamente uma vez, ele para e não escreve nada — é o sinal de que o sistema
+mudou e aquele remendo precisa ser reescrito.
 
 Para publicar, o trecho entra no worker `av-agenda-tema` trocando **tudo** que
 está entre a âncora
@@ -142,3 +160,11 @@ WhatsApp vem da Central), sem nenhum erro de JavaScript. Salvando sem mexer
 em nada, a tela disse "Salvou" e a linha no banco ficou igual — só o
 `atualizado_em` andou (02:00 → 15:07). A linha da Fashion Kids não foi
 tocada.
+
+Em 17/12/2026, com o conserto do logo publicado: o arquivo que o CRM serve é
+**byte a byte** o mesmo que passou nas 147 conferências
+(`sha256 e12fdf98…`), e as duas ligações do worker continuaram no lugar
+(`AVFIX` para o `crmvendas-av-fix` e a chave da Meta). O worker foi de
+360.955 para 363.603 caracteres; antes de publicar, o pedaço trocado foi
+conferido pela impressão digital, de um lado e do outro, e a troca só sairia
+se as duas batessem.

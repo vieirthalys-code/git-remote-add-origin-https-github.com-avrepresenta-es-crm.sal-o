@@ -134,6 +134,58 @@ marcar("o botao fica dentro da tela e da para apertar", medida.dentroDaTela && m
   JSON.stringify(medida));
 await cel.ctx.close();
 
+/* ---------- a faixa de cima e o rodape no mesmo tom ---------- */
+
+{
+  const ctxCor = await navegador.newContext();
+  const q = await ctxCor.newPage();
+  await q.goto(COM, { waitUntil: "load" });
+  const cor = await q.evaluate(() => {
+    const fundo = (s) => { const e = document.querySelector(s); return e ? getComputedStyle(e).backgroundColor : null; };
+    const larg = (s) => { const e = document.querySelector(s); return e ? Math.round(e.getBoundingClientRect().width) : null; };
+    return {
+      topo: fundo(".topo"), abertura: fundo(".abertura"), rodape: fundo(".rodape"),
+      busca: fundo(".busca"), corpo: fundo("body"),
+      largTopo: larg(".topo"), largAbertura: larg(".abertura"), largRodape: larg(".rodape"),
+      tela: document.documentElement.clientWidth
+    };
+  });
+  marcar("o cabecalho tem o mesmo tom do rodape", cor.topo === cor.rodape, JSON.stringify(cor));
+  marcar("a faixa da busca tem o mesmo tom do rodape", cor.abertura === cor.rodape, JSON.stringify(cor));
+  marcar("a faixa de cima nao e a mesma cor do miolo", cor.abertura !== cor.corpo, cor.abertura + " x " + cor.corpo);
+  marcar("o campo de busca continua branco, para parecer campo", cor.busca === "rgb(255, 255, 255)", cor.busca);
+  marcar("as faixas vao de ponta a ponta",
+    cor.largTopo === cor.tela && cor.largAbertura === cor.tela && cor.largRodape === cor.tela, JSON.stringify(cor));
+
+  /* na pagina do produto e na sacola o cabecalho mantem o tom */
+  const id = await q.evaluate(() => {
+    const a = document.querySelector('.cartao a[href*="/produto/"]');
+    return a ? a.getAttribute("href") : null;
+  });
+  if (id) {
+    await q.goto(new URL(id, COM).href, { waitUntil: "load" });
+    const noProduto = await q.evaluate(() => getComputedStyle(document.querySelector(".topo")).backgroundColor);
+    marcar("na pagina do produto o cabecalho mantem o tom", noProduto === cor.rodape, noProduto);
+  } else {
+    marcar("na pagina do produto o cabecalho mantem o tom", false, "nao achei link de produto");
+  }
+  /* todo link tem de dar para apertar com o dedo */
+  await q.goto(COM, { waitUntil: "load" });
+  const pequenos = await q.evaluate(() => Array.prototype.filter.call(
+    document.querySelectorAll("a[href], button"),
+    (e) => {
+      const r = e.getBoundingClientRect();
+      /* o nome do produto fica logo abaixo da foto, que e um link enorme
+         para a mesma peca, entao ele nao precisa ser alvo sozinho */
+      if (e.closest(".cartao") || e.closest(".creditos")) return false;
+      return r.width > 0 && r.height > 0 && r.height < 40;
+    }).map((e) => ({ t: (e.textContent || "").replace(/\s+/g, " ").trim().slice(0, 24),
+                     alt: Math.round(e.getBoundingClientRect().height) })));
+  marcar("todo link da para apertar com o dedo", pequenos.length === 0, JSON.stringify(pequenos));
+
+  await ctxCor.close();
+}
+
 marcar("nenhum erro de JavaScript", erros.length === 0, erros.join(" | ") || "nenhum");
 
 await navegador.close();

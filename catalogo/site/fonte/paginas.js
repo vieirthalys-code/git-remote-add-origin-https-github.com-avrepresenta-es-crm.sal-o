@@ -2,7 +2,15 @@
    primeira tela apareça pronta e para que o Google leia os produtos. O
    JavaScript do navegador só cuida da sacola e dos filtros. */
 
-export const VERSAO = "1";
+import { ESTILO } from "./estilo.js";
+import { NAVEGADOR } from "./navegador.js";
+
+/* O visual e o comportamento ficam guardados no navegador por um ano, para a
+   loja abrir rapido. So que, com um numero de versao escrito na mao, quem ja
+   visitou continuava um ano com o visual antigo. Entao a versao sai do proprio
+   conteudo dos dois arquivos: mudou uma virgula, o endereco muda junto e o
+   navegador baixa o novo na hora, sem ninguem precisar limpar nada. */
+export const VERSAO = assinatura(ESTILO + NAVEGADOR);
 
 export function escapar(texto) {
   return String(texto == null ? "" : texto)
@@ -234,17 +242,19 @@ export function paginaLoja(dados) {
   return cabecalhoDaLoja(loja, base, titulo, descricao, canonica, imagemSocial) +
     topo(loja, base) +
     `<main id="conteudo">
-      <section class="faixa capa">
-        ${loja.banner ? `<div class="capa-banner"><img src="${escapar(loja.banner)}" alt="" loading="eager" decoding="async"></div>` : ""}
-        <h1>${escapar(loja.titulo)}</h1>
-        ${loja.chamada ? `<p>${escapar(loja.chamada)}</p>` : ""}
-      </section>
-      <div class="faixa filtros">
-        <label class="busca">
-          <span class="so-leitor">Buscar produto</span>
-          <input type="search" name="busca" placeholder="Buscar produto" value="${escapar(filtros.busca || "")}" data-busca autocomplete="off">
-        </label>
-        ${categorias.length ? chips : ""}
+      <div class="abertura">
+        <section class="faixa capa">
+          ${loja.banner ? `<div class="capa-banner"><img src="${escapar(loja.banner)}" alt="" loading="eager" decoding="async"></div>` : ""}
+          <h1>${escapar(loja.titulo)}</h1>
+          ${loja.chamada ? `<p>${escapar(loja.chamada)}</p>` : ""}
+        </section>
+        <div class="faixa filtros">
+          <label class="busca">
+            <span class="so-leitor">Buscar produto</span>
+            <input type="search" name="busca" placeholder="Buscar produto" value="${escapar(filtros.busca || "")}" data-busca autocomplete="off">
+          </label>
+          ${categorias.length ? chips : ""}
+        </div>
       </div>
       <div class="faixa" data-resultado>${corpo}</div>
       ${navPaginas}

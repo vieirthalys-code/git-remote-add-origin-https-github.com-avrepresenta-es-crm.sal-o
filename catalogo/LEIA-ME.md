@@ -121,8 +121,12 @@ Variáveis do worker:
 cd site
 node montar-teste.mjs                     # banco de mentira
 PORTA=8787 node teste/servidor.mjs &
-SITE=http://localhost:8787 node teste/navegar.mjs
+node teste/navegar.mjs                    # ja aponta para .../av-representacoes
 ```
+
+Os outros quatro testes precisam do site no ar em mais de uma porta ao mesmo
+tempo (com e sem logo, com e sem WhatsApp). Cada arquivo de teste comeca com
+um "Como rodar" dizendo quais portas subir e com quais variaveis.
 
 ## O que foi conferido
 
@@ -131,11 +135,13 @@ outra contra um PostgreSQL de verdade com os seis produtos reais. Mais 13 em
 `site/teste/sem-whatsapp.mjs`, para a loja sem número de WhatsApp, mais 8 em
 `site/teste/atalho-do-crm.mjs`, para o atalho `/ir/<empresa>/<produto>` que o
 botão "Ver no site" do CRM usa, mais 19 em
-`site/teste/marca-e-carrinho.mjs`, para o logo da loja e o botão da sacola, e
-mais 22 em `site/teste/voltar-e-escolher.mjs`, para o caminho de volta à vitrine
-e para escolher cor e tamanho. Sem rolagem na horizontal no computador nem no
-celular, sem erro de JavaScript, sacola sempre reconferida no servidor, pedido
-repetido não vira dois, e isolamento entre lojas testado nos dois sentidos.
+`site/teste/marca-e-carrinho.mjs`, para o logo da loja, o botão da sacola, as
+faixas bege e o tamanho dos alvos de toque, e mais 22 em
+`site/teste/voltar-e-escolher.mjs`, para o caminho de volta à vitrine e para
+escolher cor e tamanho. São 87 ao todo. Sem rolagem na horizontal no
+computador nem no celular, sem erro de JavaScript, sacola sempre reconferida
+no servidor, pedido repetido não vira dois, e isolamento entre lojas testado
+nos dois sentidos.
 
 ## O logo da loja e o botão da sacola
 
@@ -153,9 +159,25 @@ acompanha a rolagem, "Ver a sacola", que leva direto para fechar o pedido; no
 celular ele ocupa a largura da tela. Na própria página da sacola esse botão não
 aparece, porque não teria para onde levar.
 
-Um aviso para quem for mexer: a tela "Minha loja no site", no CRM, encolhe a
-imagem com `resizeImage`, que achata tudo em JPEG com fundo branco. Logo PNG
-com fundo transparente enviado por lá perde a transparência.
+A tela "Minha loja no site", no CRM, encolhia a imagem com o `resizeImage` do
+sistema, que achata tudo em JPEG com fundo branco: logo PNG com fundo
+transparente enviado por lá virava um quadrado branco aparecendo no rodapé
+bege. Desde 17/12/2026 ela usa o `avLojaEncolher`, que só vira JPEG quando a
+imagem não tem transparência nenhuma (`catalogo/crm/remendos.mjs`).
+
+## As faixas bege e o endereço do visual
+
+A primeira faixa, do topo até embaixo da busca, e o rodapé usam o mesmo bege
+(`--superficie`), de ponta a ponta da tela; só o conteúdo de dentro respeita a
+largura de leitura. Cada link do rodapé ocupa a altura mínima de toque
+(`--area-toque`, 3 rem), para o dedo acertar no celular.
+
+O visual e o comportamento ficam guardados no navegador por um ano, para a
+loja abrir rápido. Com um número de versão escrito na mão, quem já tinha
+visitado continuava um ano vendo o visual antigo. Agora a versão **sai do
+próprio conteúdo** dos dois arquivos (`assinatura(ESTILO + NAVEGADOR)`):
+mudou uma vírgula, o endereço `/assets/estilo.css?v=…` muda junto e o
+navegador baixa o novo na hora, sem ninguém precisar limpar nada.
 
 ## Dois detalhes que já travaram a compra
 

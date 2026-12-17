@@ -460,6 +460,60 @@ const AJUDANTES = `
         return l;
     }
 
+    /* O logo costuma vir em PNG com fundo transparente, para encaixar em
+       qualquer cor. A funcao de encolher do sistema entrega sempre JPEG, que
+       nao guarda transparencia: o fundo vira um quadrado branco, que fica
+       aparecendo no rodape bege do site. Entao o logo e o banner passam por
+       aqui, que so vira JPEG quando a imagem nao tem transparencia nenhuma. */
+    function avLojaTemTransparencia(ctx, w, h) {
+        try {
+            const d = ctx.getImageData(0, 0, w, h).data;
+            for (let i = 3; i < d.length; i += 4) { if (d[i] < 250) return true; }
+            return false;
+        } catch (e) {
+            /* se o navegador nao deixar ler os pontos, guardo em PNG, que e o
+               seguro: no pior caso o arquivo fica maior, nunca estragado */
+            return true;
+        }
+    }
+
+    function avLojaEncolher(arquivo, maior) {
+        return new Promise(function (pronto, errou) {
+            const endereco = URL.createObjectURL(arquivo);
+            const img = new Image();
+            img.onload = function () {
+                try {
+                    const w0 = img.naturalWidth || img.width;
+                    const h0 = img.naturalHeight || img.height;
+                    if (!w0 || !h0) throw new Error("imagem sem tamanho");
+                    const escala = Math.min(1, maior / Math.max(w0, h0));
+                    const w = Math.max(1, Math.round(w0 * escala));
+                    const h = Math.max(1, Math.round(h0 * escala));
+                    const tela = document.createElement("canvas");
+                    tela.width = w;
+                    tela.height = h;
+                    const ctx = tela.getContext("2d");
+                    ctx.imageSmoothingEnabled = true;
+                    ctx.imageSmoothingQuality = "high";
+                    ctx.drawImage(img, 0, 0, w, h);
+                    const transparente = avLojaTemTransparencia(ctx, w, h);
+                    const d = transparente ? tela.toDataURL("image/png") : tela.toDataURL("image/jpeg", 0.85);
+                    URL.revokeObjectURL(endereco);
+                    if (!d || d.length < 32) throw new Error("nao consegui gerar a imagem");
+                    pronto(d);
+                } catch (e) {
+                    URL.revokeObjectURL(endereco);
+                    errou(e);
+                }
+            };
+            img.onerror = function () {
+                URL.revokeObjectURL(endereco);
+                errou(new Error("nao consegui ler a imagem"));
+            };
+            img.src = endereco;
+        });
+    }
+
     function avLojaFoto(qual, rotulo, dica, largura) {
         const bloco = document.createElement("div");
         bloco.className = "av-foto";
@@ -502,7 +556,7 @@ const AJUDANTES = `
             arq.value = "";
             if (!f) return;
             try {
-                const d = await resizeImage(f, largura, 0.8);
+                const d = await avLojaEncolher(f, largura);
                 if (qual === "logo") avLojaLogo = d; else avLojaBanner = d;
                 avLojaMostrarFotos();
             } catch (e) {

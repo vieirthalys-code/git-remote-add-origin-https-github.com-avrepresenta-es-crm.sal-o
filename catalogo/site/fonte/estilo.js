@@ -39,7 +39,12 @@ button,input,select,textarea{font:inherit;color:inherit}
 .faixa{max-width:var(--largura);margin-inline:auto;padding-inline:var(--respiro)}
 
 /* ---------- topo ---------- */
-.topo{border-bottom:1px solid var(--linha);background:var(--papel);position:sticky;top:0;z-index:20}
+/* A faixa de cima e o rodape usam o mesmo bege, para a pagina ter um comeco
+   e um fim do mesmo tom. Vao de ponta a ponta da tela; so o conteudo de
+   dentro e que respeita a largura de leitura. */
+.topo{background:var(--superficie);position:sticky;top:0;z-index:20}
+.abertura{background:var(--superficie);border-bottom:1px solid var(--linha)}
+.abertura+.faixa{padding-top:var(--entre-blocos)}
 .topo-grade{display:flex;align-items:center;gap:.9rem;min-height:4.75rem}
 .marca{display:flex;align-items:center;gap:.75rem;text-decoration:none;margin-right:auto;min-width:0}
 .marca img.logo-topo{height:3rem;width:auto;max-width:min(40vw,11rem);object-fit:contain;flex:none}
@@ -86,7 +91,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .capa-banner img{width:100%;height:100%;object-fit:cover}
 
 /* ---------- filtros ---------- */
-.filtros{padding-block:1.2rem;border-bottom:1px solid var(--linha);display:flex;flex-wrap:wrap;gap:.6rem;align-items:center}
+.filtros{padding-block:1.2rem;display:flex;flex-wrap:wrap;gap:.6rem;align-items:center}
 .busca{flex:1 1 16rem;min-width:0;max-width:26rem;display:flex;align-items:center;gap:.5rem;border:1px solid var(--linha-controle);border-radius:var(--raio);padding-inline:.75rem;min-height:var(--area-toque);background:var(--papel)}
 .busca:focus-within{border-color:var(--tinta)}
 .busca input{flex:1;min-width:0;border:0;background:none;padding:.5rem 0}
@@ -215,8 +220,10 @@ button,input,select,textarea{font:inherit;color:inherit}
 .rodape-marca+.rodape-grade{padding-top:1.2rem}
 .rodape h2{margin:0 0 .5rem;font-size:.82rem;letter-spacing:.08em;text-transform:uppercase;color:var(--apagado);font-weight:500}
 .rodape p,.rodape ul{margin:0;color:var(--apagado);font-size:.92rem}
-.rodape ul{list-style:none;padding:0;display:grid;gap:.3rem}
-.rodape a{text-decoration:none}
+.rodape ul{list-style:none;padding:0;display:grid}
+/* no celular o dedo precisa de alvo, entao cada link do rodape ocupa a
+   altura minima de toque em vez da altura da letra */
+.rodape a{text-decoration:none;display:inline-flex;align-items:center;min-height:var(--area-toque)}
 .rodape a:hover{text-decoration:underline;text-underline-offset:.18em}
 .creditos{border-top:1px solid var(--linha);padding-block:1rem;color:var(--apagado);font-size:.85rem}
 body.com-carrinho .creditos{padding-bottom:calc(5.5rem + env(safe-area-inset-bottom,0px))}

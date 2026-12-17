@@ -2,7 +2,19 @@
    que ela manda para o servidor. Roda contra a copia dublada do montar-teste.mjs,
    servida em 127.0.0.1:8799. */
 import { createRequire } from "node:module";
+import { writeFileSync, mkdtempSync } from "node:fs";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
 const { chromium } = createRequire("/opt/node-tools/").call(null, "playwright");
+
+/* Um PNG de 8 por 8 com o miolo rosa e a borda transparente. Fica escrito aqui
+   em vez de virar arquivo no projeto, para o teste nao depender de nada solto.
+   Serve para provar que logo com fundo transparente continua transparente. */
+const PNG_TRANSPARENTE =
+  "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAAAJElEQVR4nGNgoBQwwhg/V1z5jyzBHqHDyMDAwMBEyATKFVAOAOpEBAgszRG/AAAAAElFTkSuQmCC";
+const PASTA = mkdtempSync(join(tmpdir(), "logo-"));
+const CAMINHO_PNG = join(PASTA, "logo-transparente.png");
+writeFileSync(CAMINHO_PNG, Buffer.from(PNG_TRANSPARENTE, "base64"));
 
 const B = "http://127.0.0.1:8799/teste.html";
 let ok = 0, falhou = 0;
@@ -66,11 +78,43 @@ vale("o ensaio acompanha o nome", /Loja Nova de Teste/.test(await pag.locator("#
 
 console.log("\n== as imagens ==");
 vale("sem logo, 'Tirar' fica travado", await pag.locator("#av-loja-logo-tirar").isDisabled());
-await pag.locator("#av-loja-logo-arquivo").setInputFiles("foto-a.jpg");
+await pag.locator("#av-loja-logo-arquivo").setInputFiles("../site/teste/foto-a.jpg");
 await pag.waitForTimeout(900);
 const fundoLogo = await pag.locator("#av-loja-logo-mostra").evaluate((e) => e.style.backgroundImage);
 vale("a logo escolhida aparece na prévia", /^url\("data:image\/jpeg;base64,/.test(fundoLogo), fundoLogo.slice(0, 40));
 vale("com logo, 'Tirar' libera", !(await pag.locator("#av-loja-logo-tirar").isDisabled()));
+
+/* Logo de loja costuma vir em PNG com fundo transparente, para encaixar em
+   qualquer cor. Se virar JPEG, o fundo vira um quadrado branco, que aparece
+   no rodape bege do site. */
+await pag.locator("#av-loja-logo-arquivo").setInputFiles(CAMINHO_PNG);
+await pag.waitForTimeout(900);
+const fundoPng = await pag.locator("#av-loja-logo-mostra").evaluate((e) => e.style.backgroundImage);
+vale("logo PNG transparente continua PNG, nao vira JPEG",
+  /^url\("data:image\/png;base64,/.test(fundoPng), fundoPng.slice(0, 40));
+const temAlfa = await pag.evaluate((uri) => new Promise((pronto) => {
+  const i = new Image();
+  i.onload = () => {
+    const c = document.createElement("canvas");
+    c.width = i.naturalWidth; c.height = i.naturalHeight;
+    const x = c.getContext("2d");
+    x.drawImage(i, 0, 0);
+    const d = x.getImageData(0, 0, c.width, c.height).data;
+    let transparentes = 0;
+    for (let k = 3; k < d.length; k += 4) if (d[k] < 250) transparentes++;
+    pronto({ largura: i.naturalWidth, altura: i.naturalHeight, transparentes });
+  };
+  i.onerror = () => pronto(null);
+  i.src = uri;
+}), (fundoPng.match(/url\("([^"]+)"\)/) || [])[1] || "");
+vale("o fundo transparente sobreviveu", temAlfa && temAlfa.transparentes > 0, temAlfa);
+
+/* e a foto comum continua JPEG, que e bem mais leve */
+await pag.locator("#av-loja-logo-arquivo").setInputFiles("../site/teste/foto-a.jpg");
+await pag.waitForTimeout(900);
+const voltouJpeg = await pag.locator("#av-loja-logo-mostra").evaluate((e) => e.style.backgroundImage);
+vale("foto sem transparencia continua JPEG, que e mais leve",
+  /^url\("data:image\/jpeg;base64,/.test(voltouJpeg), voltouJpeg.slice(0, 40));
 
 console.log("\n== salvar ==");
 await pag.evaluate(() => { window.__envios.length = 0; });
