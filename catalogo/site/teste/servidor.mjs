@@ -18,6 +18,7 @@ globalThis.caches = {
 };
 
 globalThis.WHATSAPP_DE_TESTE = process.env.WHATSAPP_DE_TESTE || "";
+globalThis.LOGO_DE_TESTE = process.env.LOGO_DE_TESTE || "";
 
 const QUAL = process.env.QUAL_WORKER || "../pronto/worker-de-teste.js";
 const { default: worker } = await import(QUAL);

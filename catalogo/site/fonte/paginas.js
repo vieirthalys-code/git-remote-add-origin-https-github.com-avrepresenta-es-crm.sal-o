@@ -60,23 +60,55 @@ ${imagemSocial ? `<meta property="og:image" content="${escapar(imagemSocial)}">`
 <a class="pular" href="#conteudo">Ir direto para os produtos</a>`;
 }
 
+/* O logo e o banner ficam guardados no banco como um texto comprido. Mandar
+   esse texto dentro de cada pagina pesaria em toda visita, entao a pagina so
+   aponta para /marca/logo e o navegador guarda a imagem. O "v" muda sozinho
+   quando a loja troca o logo, para o novo aparecer na hora. */
+function assinatura(texto) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < texto.length; i++) {
+    h ^= texto.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h.toString(36) + texto.length.toString(36);
+}
+
+export function marcaDaLoja(loja, base, qual) {
+  const bruto = String((qual === "banner" ? loja.banner : loja.logo) || "").trim();
+  if (!bruto) return "";
+  if (/^https:\/\//i.test(bruto)) return bruto;
+  if (!/^data:image\//i.test(bruto)) return "";
+  return `${base}/marca/${qual}?v=${assinatura(bruto)}`;
+}
+
+const ICONE_SACOLA = `<svg class="icone" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5.6 7.6h12.8l-1.1 12.1a1.6 1.6 0 0 1-1.6 1.4H8.3a1.6 1.6 0 0 1-1.6-1.4Z"/><path d="M8.9 10.2V6.9a3.1 3.1 0 0 1 6.2 0v3.3"/></svg>`;
+
 function topo(loja, base) {
-  const logo = loja.logo
-    ? `<img src="${escapar(loja.logo)}" alt="" width="38" height="38" loading="eager" decoding="async">`
-    : "";
+  const logo = marcaDaLoja(loja, base, "logo");
   return `<header class="topo">
   <div class="faixa topo-grade">
     <a class="marca" href="${escapar(base)}">
-      ${logo}<span class="marca-nome">${escapar(loja.titulo)}</span>
+      ${logo ? `<img class="logo-topo" src="${escapar(logo)}" alt="" loading="eager" decoding="async">` : ""}<span class="marca-nome">${escapar(loja.titulo)}</span>
     </a>
     <a class="botao-sacola" href="${escapar(base)}/sacola" data-ir-sacola>
-      Sacola <span class="conta-sacola" data-conta-sacola hidden>0</span>
+      ${ICONE_SACOLA}<span>Sacola</span>
+      <span class="conta-sacola" data-conta-sacola hidden>0</span>
     </a>
   </div>
 </header>`;
 }
 
-function rodape(loja) {
+/* O botao que acompanha a rolagem. So aparece depois que tem alguma coisa na
+   sacola, e leva direto para fechar o pedido. */
+function carrinho(base) {
+  return `<a class="carrinho" href="${escapar(base)}/sacola" data-carrinho data-ir-sacola hidden>
+    ${ICONE_SACOLA}<span>Ver a sacola</span>
+    <span class="conta-sacola" data-conta-sacola hidden>0</span>
+  </a>`;
+}
+
+function rodape(loja, base) {
+  const logo = marcaDaLoja(loja, base, "logo");
   const contato = [];
   if (loja.whatsapp) {
     const so = String(loja.whatsapp).replace(/\D/g, "");
@@ -96,6 +128,7 @@ function rodape(loja) {
     blocos.push(`<div><h2>Formas de pagamento</h2><p>${escapar(loja.pagamentos)}</p></div>`);
   }
   return `<footer class="rodape">
+  ${logo ? `<div class="faixa rodape-marca"><a href="${escapar(base)}" aria-label="${escapar(loja.titulo)}"><img src="${escapar(logo)}" alt="" loading="lazy" decoding="async"></a></div>` : ""}
   ${blocos.length ? `<div class="faixa rodape-grade">${blocos.join("")}</div>` : ""}
   <div class="faixa creditos">${escapar(loja.titulo)} — o pedido é fechado pelo WhatsApp, sem pagamento neste site.</div>
 </footer>`;
@@ -209,7 +242,8 @@ export function paginaLoja(dados) {
       <div class="faixa" data-resultado>${corpo}</div>
       ${navPaginas}
     </main>` +
-    rodape(loja) +
+    rodape(loja, base) +
+    carrinho(base) +
     `<script type="application/ld+json">${JSON.stringify(listaJson).replace(/</g, "\\u003c")}</script>` +
     fim({ pagina: "loja", loja: { slug: loja.slug, titulo: loja.titulo, whatsapp: loja.whatsapp }, base });
 }
@@ -289,7 +323,8 @@ export function paginaProduto(dados) {
           ? `<p class="estoque">Últimas ${p.quantidade_disponivel} unidades.</p>` : ""}
       </div>
     </main>` +
-    rodape(loja) +
+    rodape(loja, base) +
+    carrinho(base) +
     `<script type="application/ld+json">${JSON.stringify(produtoJson).replace(/</g, "\\u003c")}</script>` +
     fim({ pagina: "produto", loja: { slug: loja.slug, titulo: loja.titulo, whatsapp: loja.whatsapp }, base,
       produto: { id: p.id, variacoes: p.variacoes || [] } });
@@ -326,7 +361,7 @@ export function paginaSacola(dados) {
           : `<p class="obs">Nada é cobrado aqui. Ao finalizar, abrimos o WhatsApp da loja com o pedido escrito, e o combinado de pagamento e entrega é feito na conversa.</p>`}
       </aside>
     </main>` +
-    rodape(loja) +
+    rodape(loja, base) +
     fim({ pagina: "sacola", loja: { slug: loja.slug, titulo: loja.titulo, whatsapp: loja.whatsapp }, base });
 }
 

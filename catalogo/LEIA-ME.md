@@ -128,11 +128,32 @@ SITE=http://localhost:8787 node teste/navegar.mjs
 
 18 testes de navegador passaram duas vezes: uma contra o banco de mentira e
 outra contra um PostgreSQL de verdade com os seis produtos reais. Mais 13 em
-`site/teste/sem-whatsapp.mjs`, para a loja sem número de WhatsApp, e mais 8 em
+`site/teste/sem-whatsapp.mjs`, para a loja sem número de WhatsApp, mais 8 em
 `site/teste/atalho-do-crm.mjs`, para o atalho `/ir/<empresa>/<produto>` que o
-botão "Ver no site" do CRM usa. Sem rolagem na horizontal no computador nem no
+botão "Ver no site" do CRM usa, e mais 19 em
+`site/teste/marca-e-carrinho.mjs`, para o logo da loja e o botão da sacola. Sem rolagem na horizontal no computador nem no
 celular, sem erro de JavaScript, sacola sempre reconferida no servidor, pedido
 repetido não vira dois, e isolamento entre lojas testado nos dois sentidos.
+
+## O logo da loja e o botão da sacola
+
+O logo fica guardado no banco (`crm_catalogo_lojas.logo_url`) como texto, mas a
+página nunca carrega esse texto: ela aponta para `/marca/logo?v=<assinatura>`,
+o worker devolve a imagem e o navegador guarda por um ano. A assinatura muda
+sozinha quando a loja troca o logo, então o novo aparece na hora, sem ninguém
+limpar cache. O mesmo vale para `/marca/banner`. Sem logo cadastrado, a loja
+mostra só o nome, como antes.
+
+O logo aparece em dois lugares: pequeno no cabeçalho, ao lado do nome da loja,
+e maior no rodapé. No cabeçalho também fica o botão "Sacola", com o número de
+peças. Depois que o cliente guarda a primeira peça, aparece um botão que
+acompanha a rolagem, "Ver a sacola", que leva direto para fechar o pedido; no
+celular ele ocupa a largura da tela. Na própria página da sacola esse botão não
+aparece, porque não teria para onde levar.
+
+Um aviso para quem for mexer: a tela "Minha loja no site", no CRM, encolhe a
+imagem com `resizeImage`, que achata tudo em JPEG com fundo branco. Logo PNG
+com fundo transparente enviado por lá perde a transparência.
 
 ## O WhatsApp da loja sai do CRM, ninguém digita duas vezes
 

@@ -11,7 +11,7 @@ import { NAVEGADOR } from "./navegador.js";
 const SLUG_VALIDO = /^[a-z0-9]([a-z0-9-]{0,58}[a-z0-9])?$/;
 const UUID_VALIDO = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CORPO_MAXIMO = 16 * 1024;
-const RESERVADOS = new Set(["api", "assets", "favicon.ico", "robots.txt", "sitemap.xml", "imagem", "produto", "sacola", "ir", "_health"]);
+const RESERVADOS = new Set(["api", "assets", "favicon.ico", "robots.txt", "sitemap.xml", "imagem", "marca", "produto", "sacola", "ir", "_health"]);
 
 function nonce() {
   const bytes = new Uint8Array(16);
@@ -144,11 +144,7 @@ function mensagemDoPedido(resposta, cliente) {
   return linhas.join("\n");
 }
 
-async function imagemDoProduto(sql, slug, produtoId, indice) {
-  const r = await vitrine(sql, slug, { produto_id: produtoId, limite: 1 });
-  if (!r || !r.ok || !r.produtos || !r.produtos.length) return null;
-  const imagens = r.produtos[0].imagens || [];
-  const bruta = imagens[indice];
+function decodificarImagem(bruta) {
   if (!bruta || typeof bruta !== "string") return null;
   const casou = /^data:([a-z0-9.+/-]+);base64,(.+)$/i.exec(bruta.trim());
   if (!casou) {
@@ -161,6 +157,21 @@ async function imagemDoProduto(sql, slug, produtoId, indice) {
   const bytes = new Uint8Array(cru.length);
   for (let i = 0; i < cru.length; i++) bytes[i] = cru.charCodeAt(i);
   return { tipo, bytes };
+}
+
+async function imagemDoProduto(sql, slug, produtoId, indice) {
+  const r = await vitrine(sql, slug, { produto_id: produtoId, limite: 1 });
+  if (!r || !r.ok || !r.produtos || !r.produtos.length) return null;
+  return decodificarImagem((r.produtos[0].imagens || [])[indice]);
+}
+
+/* Logo e banner da loja. Pedir um produto que nao existe faz o banco devolver
+   so os dados da loja, sem carregar foto de produto nenhuma. */
+const PRODUTO_NENHUM = "00000000-0000-0000-0000-000000000000";
+async function imagemDaLoja(sql, slug, qual) {
+  const r = await vitrine(sql, slug, { produto_id: PRODUTO_NENHUM, limite: 1 });
+  if (!r || !r.ok || !r.loja) return null;
+  return decodificarImagem(qual === "banner" ? r.loja.banner : r.loja.logo);
 }
 
 export default {
@@ -254,6 +265,30 @@ export default {
           headers: {
             "content-type": foto.tipo,
             "cache-control": "public, max-age=86400, stale-while-revalidate=604800",
+            "x-content-type-options": "nosniff"
+          }
+        });
+        ctx.waitUntil(cache.put(chaveCache, resposta.clone()));
+        return resposta;
+      }
+
+      /* ---------- logo e banner da loja ---------- */
+      if (resto[0] === "marca" && metodo !== "POST") {
+        const qual = String(resto[1] || "");
+        if (qual !== "logo" && qual !== "banner") { fecha(); return naoAchei(); }
+        const versao = (url.searchParams.get("v") || "").slice(0, 32);
+        const cache = caches.default;
+        const chaveCache = new Request(url.origin + base + "/marca/" + qual + "?v=" + versao, { method: "GET" });
+        const guardada = await cache.match(chaveCache);
+        if (guardada) { fecha(); return guardada; }
+        const img = await imagemDaLoja(sql, slug, qual);
+        fecha();
+        if (!img) return new Response(null, { status: 404 });
+        if (img.redireciona) return Response.redirect(img.redireciona, 302);
+        const resposta = new Response(img.bytes, {
+          headers: {
+            "content-type": img.tipo,
+            "cache-control": versao ? "public, max-age=31536000, immutable" : "public, max-age=3600",
             "x-content-type-options": "nosniff"
           }
         });

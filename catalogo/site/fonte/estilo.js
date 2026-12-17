@@ -40,21 +40,43 @@ button,input,select,textarea{font:inherit;color:inherit}
 
 /* ---------- topo ---------- */
 .topo{border-bottom:1px solid var(--linha);background:var(--papel);position:sticky;top:0;z-index:20}
-.topo-grade{display:flex;align-items:center;gap:1rem;min-height:4.25rem}
-.marca{display:flex;align-items:center;gap:.7rem;text-decoration:none;margin-right:auto;min-width:0}
-.marca img{width:2.4rem;height:2.4rem;object-fit:contain;border-radius:var(--raio)}
+.topo-grade{display:flex;align-items:center;gap:.9rem;min-height:4.75rem}
+.marca{display:flex;align-items:center;gap:.75rem;text-decoration:none;margin-right:auto;min-width:0}
+.marca img.logo-topo{height:3rem;width:auto;max-width:min(40vw,11rem);object-fit:contain;flex:none}
 .marca-nome{font-weight:500;letter-spacing:-.01em;font-size:1.05rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .botao-sacola{
-  display:inline-flex;align-items:center;gap:.5rem;min-height:var(--area-toque);
-  padding:0 1rem;border:1px solid var(--linha-controle);background:var(--papel);
-  border-radius:var(--raio);cursor:pointer;text-decoration:none;white-space:nowrap;
+  display:inline-flex;align-items:center;gap:.5rem;min-height:var(--area-toque);flex:none;
+  padding:0 1.1rem;border:1px solid var(--tinta);background:var(--tinta);color:var(--papel);
+  border-radius:999px;cursor:pointer;text-decoration:none;white-space:nowrap;
 }
-.botao-sacola:hover{border-color:var(--tinta)}
+.botao-sacola:hover{background:var(--acao-sobre);border-color:var(--acao-sobre)}
+.icone{flex:none}
 .conta-sacola{
-  display:inline-grid;place-items:center;min-width:1.4rem;height:1.4rem;padding:0 .35rem;
-  background:var(--tinta);color:var(--papel);border-radius:999px;font-size:.78rem;font-weight:500
+  display:inline-grid;place-items:center;min-width:1.45rem;height:1.45rem;padding:0 .35rem;
+  background:var(--papel);color:var(--tinta);border-radius:999px;font-size:.78rem;font-weight:500
 }
 .conta-sacola[hidden]{display:none}
+@media (max-width:40rem){
+  .marca img.logo-topo{height:2.6rem}
+  .topo-grade{min-height:4.25rem;gap:.7rem}
+  .botao-sacola{padding:0 .9rem}
+}
+
+/* ---------- o botao que acompanha a rolagem ---------- */
+.carrinho{
+  position:fixed;z-index:25;
+  right:max(1rem,env(safe-area-inset-right,0px));
+  bottom:calc(1rem + env(safe-area-inset-bottom,0px));
+  display:inline-flex;align-items:center;justify-content:center;gap:.6rem;
+  min-height:3.25rem;padding:0 1.35rem;border-radius:999px;font-weight:500;
+  background:var(--tinta);color:var(--papel);text-decoration:none;
+  box-shadow:0 .35rem 1.3rem rgba(0,0,0,.28)
+}
+.carrinho:hover{background:var(--acao-sobre)}
+.carrinho[hidden]{display:none}
+@media (max-width:40rem){
+  .carrinho{left:max(1rem,env(safe-area-inset-left,0px))}
+}
 
 /* ---------- capa ---------- */
 .capa{padding-block:var(--entre-blocos) 1.2rem}
@@ -183,13 +205,17 @@ button,input,select,textarea{font:inherit;color:inherit}
 
 /* ---------- rodapé ---------- */
 .rodape{border-top:1px solid var(--linha);background:var(--superficie);margin-top:var(--entre-blocos)}
+.rodape-marca{padding-top:2rem}
+.rodape-marca img{height:4.5rem;width:auto;max-width:min(66vw,16rem);object-fit:contain}
 .rodape-grade{display:grid;gap:1.5rem;padding-block:2rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr))}
+.rodape-marca+.rodape-grade{padding-top:1.2rem}
 .rodape h2{margin:0 0 .5rem;font-size:.82rem;letter-spacing:.08em;text-transform:uppercase;color:var(--apagado);font-weight:500}
 .rodape p,.rodape ul{margin:0;color:var(--apagado);font-size:.92rem}
 .rodape ul{list-style:none;padding:0;display:grid;gap:.3rem}
 .rodape a{text-decoration:none}
 .rodape a:hover{text-decoration:underline;text-underline-offset:.18em}
 .creditos{border-top:1px solid var(--linha);padding-block:1rem;color:var(--apagado);font-size:.85rem}
+body.com-carrinho .creditos{padding-bottom:calc(5.5rem + env(safe-area-inset-bottom,0px))}
 
 /* ---------- aviso de página ---------- */
 .aviso-pagina{max-width:46ch;margin:0 auto;padding:5rem var(--respiro)}

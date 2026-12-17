@@ -30,6 +30,15 @@ export const NAVEGADOR = `
       el.textContent = String(n);
       if (n > 0) { el.removeAttribute("hidden"); } else { el.setAttribute("hidden", ""); }
     });
+    /* o botao que acompanha a rolagem so faz sentido com a sacola cheia, e o
+       rodape ganha folga embaixo para nao ficar escondido atras dele */
+    var flutuante = document.querySelector("[data-carrinho]");
+    if (flutuante) {
+      if (n > 0) { flutuante.removeAttribute("hidden"); } else { flutuante.setAttribute("hidden", ""); }
+    }
+    if (document.body) {
+      document.body.classList[flutuante && n > 0 ? "add" : "remove"]("com-carrinho");
+    }
   }
   pintarContador();
 
