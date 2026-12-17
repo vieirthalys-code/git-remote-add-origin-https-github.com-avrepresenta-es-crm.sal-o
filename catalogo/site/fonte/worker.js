@@ -11,7 +11,7 @@ import { NAVEGADOR } from "./navegador.js";
 const SLUG_VALIDO = /^[a-z0-9]([a-z0-9-]{0,58}[a-z0-9])?$/;
 const UUID_VALIDO = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CORPO_MAXIMO = 16 * 1024;
-const RESERVADOS = new Set(["api", "assets", "favicon.ico", "robots.txt", "sitemap.xml", "imagem", "produto", "sacola", "_health"]);
+const RESERVADOS = new Set(["api", "assets", "favicon.ico", "robots.txt", "sitemap.xml", "imagem", "produto", "sacola", "ir", "_health"]);
 
 function nonce() {
   const bytes = new Uint8Array(16);
@@ -60,6 +60,12 @@ function json(corpo, status) {
       "x-content-type-options": "nosniff"
     }
   });
+}
+
+function lerMapa(texto) {
+  /* Um ajuste torto no painel nao pode derrubar o site. */
+  try { const m = texto ? JSON.parse(texto) : {}; return (m && typeof m === "object") ? m : {}; }
+  catch (e) { return {}; }
 }
 
 function semBanco() {
@@ -188,8 +194,27 @@ export default {
       });
     }
 
+    const dominios = lerMapa(env.DOMINIOS_DAS_LOJAS);
+
+    /* Atalho vindo do CRM: /ir/<empresa>/<produto> abre a peça no site da loja
+       daquela empresa. O CRM conhece a empresa, não o apelido da loja, então
+       quem traduz é aqui. Vale de qualquer endereço, antes de resolver a loja. */
+    if (url.pathname === "/ir" || url.pathname.startsWith("/ir/")) {
+      const partes = url.pathname.split("/").filter(Boolean).slice(1);
+      const empresa = (partes[0] || "").toLowerCase();
+      const produto = partes[1] || "";
+      const apelido = UUID_VALIDO.test(empresa) ? String(lerMapa(env.EMPRESAS_DAS_LOJAS)[empresa] || "") : "";
+      if (!apelido || !SLUG_VALIDO.test(apelido)) {
+        return naoAchei("Esta loja ainda não tem catálogo no site.");
+      }
+      const proprio = Object.keys(dominios).find((d) => dominios[d] === apelido);
+      const destino = proprio ? "https://" + proprio : url.origin + "/" + apelido;
+      const peca = UUID_VALIDO.test(produto) ? "/produto/" + produto : "";
+      return Response.redirect(destino + peca, 302);
+    }
+
     /* Qual loja: domínio próprio primeiro, senão o primeiro pedaço do caminho. */
-    const porDominio = (env.DOMINIOS_DAS_LOJAS ? JSON.parse(env.DOMINIOS_DAS_LOJAS) : {})[url.hostname.toLowerCase()];
+    const porDominio = dominios[url.hostname.toLowerCase()];
     const pedacos = url.pathname.split("/").filter(Boolean);
     let slug = porDominio || "";
     let resto = pedacos;

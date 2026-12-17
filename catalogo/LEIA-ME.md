@@ -35,7 +35,7 @@ Pelo caminho (`/apelido-da-loja`) também continua funcionando sempre.
 | `03-funcao-vitrine.sql` | `crm_catalogo_publico` e `crm_catalogo_reservado` |
 | `99-desfazer.sql` | Roteiro para desfazer tudo, na ordem inversa |
 | `site/fonte/` | O código do site |
-| `site/teste/` | Banco de mentira, servidor local e os 18 testes de navegador |
+| `site/teste/` | Banco de mentira, servidor local e os 39 testes de navegador |
 
 ## Os dois passos que só você pode dar
 
@@ -124,10 +124,11 @@ SITE=http://localhost:8787 node teste/navegar.mjs
 
 18 testes de navegador passaram duas vezes: uma contra o banco de mentira e
 outra contra um PostgreSQL de verdade com os seis produtos reais. Mais 13 em
-`site/teste/sem-whatsapp.mjs`, para a loja sem número de WhatsApp. Sem rolagem
-na horizontal no computador nem no celular, sem erro de JavaScript, sacola
-sempre reconferida no servidor, pedido repetido não vira dois, e isolamento
-entre lojas testado nos dois sentidos.
+`site/teste/sem-whatsapp.mjs`, para a loja sem número de WhatsApp, e mais 8 em
+`site/teste/atalho-do-crm.mjs`, para o atalho `/ir/<empresa>/<produto>` que o
+botão "Ver no site" do CRM usa. Sem rolagem na horizontal no computador nem no
+celular, sem erro de JavaScript, sacola sempre reconferida no servidor, pedido
+repetido não vira dois, e isolamento entre lojas testado nos dois sentidos.
 
 ## O WhatsApp da loja sai do CRM, ninguém digita duas vezes
 

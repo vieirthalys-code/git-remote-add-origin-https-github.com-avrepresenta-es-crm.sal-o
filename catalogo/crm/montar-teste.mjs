@@ -13,7 +13,7 @@ const duble = `<script>
 window.CRMTenant = { empresaId: "empresa-de-teste", tenantToken: "token-de-teste" };
 window.CRMCodigoProduto = { gtin: (v) => v, ensure: (v) => String(v || "SKU-NOVO"), generate: () => "SKU-NOVO" };
 sessionStorage.clear();
-sessionStorage.setItem("crm_perfil", "ADMIN");
+sessionStorage.setItem("crm_perfil", new URLSearchParams(location.search).get("perfil") || "ADMIN");
 window.__envios = [];
 const LINHAS = [
   { id:"p1", nome:"Batom Vermelho", categoria:"Maquiagem", sku:"BAT01", unidade:"UN",

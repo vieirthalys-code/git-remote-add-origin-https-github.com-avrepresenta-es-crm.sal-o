@@ -21,7 +21,12 @@ globalThis.WHATSAPP_DE_TESTE = process.env.WHATSAPP_DE_TESTE || "";
 
 const QUAL = process.env.QUAL_WORKER || "../pronto/worker-de-teste.js";
 const { default: worker } = await import(QUAL);
-const ambiente = { LOJA_PADRAO: "av-representacoes", BANCO_URL: process.env.BANCO_URL || "finge://local" };
+const ambiente = {
+  LOJA_PADRAO: "av-representacoes",
+  BANCO_URL: process.env.BANCO_URL || "finge://local",
+  DOMINIOS_DAS_LOJAS: process.env.DOMINIOS_DAS_LOJAS || "",
+  EMPRESAS_DAS_LOJAS: process.env.EMPRESAS_DAS_LOJAS || ""
+};
 
 const servidor = createServer(async (req, res) => {
   const url = "http://localhost:" + (process.env.PORTA || 8787) + req.url;

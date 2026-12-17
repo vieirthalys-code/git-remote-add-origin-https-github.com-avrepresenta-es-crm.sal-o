@@ -164,6 +164,200 @@ const AJUDANTES = `
         return '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12px;margin-top:8px">' + partes.join("") + '</div>';
     }
 
+    /* ===== AV: edicao rapida no card =====
+       Dois botoes em cada item da lista: por em promocao sem abrir o cadastro
+       inteiro, e abrir a peca no site. A promocao salva pelo mesmo
+       "catalogo_salvar" de sempre, que por regra do servidor nunca mexe em
+       quantidade. O link do site passa por /ir/<empresa>/<produto>, porque
+       esta pagina conhece a empresa, nao o apelido da loja. */
+    const AV_SITE_ENDERECO = "https://catalogo.avtecnologias.com.br";
+
+    function avRapidoSite(produto) {
+        const s = (produto && produto.site && typeof produto.site === "object") ? produto.site : {};
+        return { s: s, publicado: s.publicar === true || s.publicar === "true" || s.publicar === "t" };
+    }
+
+    function avRapidoBotoes(produto) {
+        const info = avRapidoSite(produto);
+        const id = escapeHTML(String(produto.id || ""));
+        const fora = [];
+        if (adminLocal) {
+            const tem = Number(info.s.preco_promocional) > 0;
+            fora.push('<button class="secondary" type="button" data-action="av-promo" data-id="' + id + '">' +
+                (tem ? "Promoção" : "Pôr em promoção") + "</button>");
+        }
+        if (info.publicado) {
+            const endereco = AV_SITE_ENDERECO + "/ir/" + encodeURIComponent(empresaId) + "/" + encodeURIComponent(String(produto.id || ""));
+            fora.push('<a class="secondary" href="' + escapeHTML(endereco) + '" target="_blank" rel="noopener"' +
+                ' style="display:inline-flex;align-items:center;justify-content:center;text-decoration:none">Ver no site</a>');
+        } else {
+            fora.push('<button class="secondary" type="button" data-action="av-fora" data-id="' + id + '">Ver no site</button>');
+        }
+        return fora.join("\\n                    ");
+    }
+
+    function avRapidoFechar() {
+        document.querySelectorAll(".av-promo-caixa").forEach(function (c) {
+            if (c.parentNode) c.parentNode.removeChild(c);
+        });
+    }
+
+    function avRapidoCampo(nome, rotulo, tipo, valor) {
+        const l = document.createElement("label");
+        l.style.cssText = "display:flex;flex-direction:column;gap:4px;font-size:12px;color:#4a4943;text-transform:none;letter-spacing:normal;margin:0";
+        const t = document.createElement("span");
+        t.textContent = rotulo;
+        const i = document.createElement("input");
+        i.type = tipo;
+        i.value = valor || "";
+        i.setAttribute("data-campo", nome);
+        i.style.cssText = "min-height:34px;font-size:13px;width:100%";
+        if (tipo === "number") { i.step = "0.01"; i.min = "0"; i.placeholder = "sem promoção"; }
+        l.appendChild(t);
+        l.appendChild(i);
+        return l;
+    }
+
+    function avRapidoAviso(caixa, produto) {
+        const aviso = caixa.querySelector(".av-promo-aviso");
+        if (!aviso) return;
+        const ler = function (n) { const e = caixa.querySelector('[data-campo="' + n + '"]'); return e ? e.value : ""; };
+        const promo = Number(ler("preco"));
+        const cheio = Number(produto.preco || 0);
+        const inicio = ler("inicio");
+        const fim = ler("fim");
+        let texto = "";
+        /* Do mais grave para o menos: de nada adianta avisar da data se o item
+           nem aparece no site. */
+        if (promo > 0 && !avRapidoSite(produto).publicado) texto = "Este item está fora do site, então a promoção não vai aparecer para ninguém.";
+        else if (promo > 0 && cheio > 0 && promo >= cheio) texto = "Esse valor não está abaixo do preço normal, então o site vai mostrar o preço normal.";
+        else if (inicio && fim && new Date(fim) <= new Date(inicio)) texto = "A promoção acaba antes de começar.";
+        else if (promo > 0 && !fim) texto = "Sem data para acabar, a promoção fica no ar até alguém tirar.";
+        aviso.textContent = texto;
+        aviso.hidden = !texto;
+    }
+
+    function avRapidoBotao(texto, classe, aoClicar) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = classe;
+        b.textContent = texto;
+        b.style.cssText = "min-height:34px;padding:5px 12px;font-size:13px;width:auto";
+        b.addEventListener("click", aoClicar);
+        return b;
+    }
+
+    function avRapidoAbrir(card, produto) {
+        const jaEstava = card.querySelector(".av-promo-caixa");
+        avRapidoFechar();
+        if (jaEstava) return;
+
+        const info = avRapidoSite(produto);
+        const s = info.s;
+        const caixa = document.createElement("div");
+        caixa.className = "av-promo-caixa";
+        caixa.style.cssText = "border-top:1px solid #e2e1db;margin-top:10px;padding-top:10px;display:flex;flex-direction:column;gap:9px";
+
+        const titulo = document.createElement("div");
+        titulo.textContent = "Promoção de " + produto.nome;
+        titulo.style.cssText = "font-size:13px;font-weight:600;color:#20201e";
+        caixa.appendChild(titulo);
+
+        const linha = document.createElement("div");
+        linha.style.cssText = "display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:9px";
+        linha.appendChild(avRapidoCampo("preco", "De " + money(produto.preco) + " por", "number",
+            Number(s.preco_promocional) > 0 ? String(Number(s.preco_promocional).toFixed(2)) : ""));
+        linha.appendChild(avRapidoCampo("inicio", "Começa", "datetime-local", avSiteParaCaixa(s.promo_inicio)));
+        linha.appendChild(avRapidoCampo("fim", "Acaba", "datetime-local", avSiteParaCaixa(s.promo_fim)));
+        caixa.appendChild(linha);
+
+        const aviso = document.createElement("p");
+        aviso.className = "av-promo-aviso";
+        aviso.hidden = true;
+        aviso.style.cssText = "margin:0;font-size:12px;color:#8a5a00";
+        caixa.appendChild(aviso);
+
+        const barra = document.createElement("div");
+        barra.style.cssText = "display:flex;gap:8px;flex-wrap:wrap";
+        barra.appendChild(avRapidoBotao("Salvar promoção", "primary", function () { avRapidoSalvar(card, produto); }));
+        if (Number(s.preco_promocional) > 0) {
+            barra.appendChild(avRapidoBotao("Tirar promoção", "danger", function () { avRapidoTirar(produto); }));
+        }
+        barra.appendChild(avRapidoBotao("Fechar", "secondary", function () { avRapidoFechar(); }));
+        caixa.appendChild(barra);
+
+        const acoes = card.querySelector(".product-actions");
+        if (acoes && acoes.parentNode) acoes.parentNode.insertBefore(caixa, acoes.nextSibling);
+        else card.appendChild(caixa);
+
+        caixa.querySelectorAll("input").forEach(function (i) {
+            i.addEventListener("input", function () { avRapidoAviso(caixa, produto); });
+            i.addEventListener("change", function () { avRapidoAviso(caixa, produto); });
+        });
+        avRapidoAviso(caixa, produto);
+        const primeiro = caixa.querySelector('[data-campo="preco"]');
+        if (primeiro) primeiro.focus();
+    }
+
+    function avRapidoSalvar(card, produto) {
+        const caixa = card.querySelector(".av-promo-caixa");
+        if (!caixa) return;
+        const ler = function (n) { const e = caixa.querySelector('[data-campo="' + n + '"]'); return e ? String(e.value).trim() : ""; };
+        const preco = ler("preco");
+        const inicio = ler("inicio");
+        const fim = ler("fim");
+        if (preco !== "" && !(Number(preco) > 0)) return showToast("Informe um preço promocional maior que zero.");
+        if (inicio && fim && new Date(fim) <= new Date(inicio)) return showToast("A promoção acaba antes de começar. Confira as datas.");
+        const novo = Object.assign({}, avRapidoSite(produto).s);
+        novo.preco_promocional = preco === "" ? "" : Number(preco).toFixed(2);
+        novo.promo_inicio = avSiteParaBanco(inicio);
+        novo.promo_fim = avSiteParaBanco(fim);
+        avRapidoGravar(produto, novo, preco === "" ? "Promoção tirada." : "Promoção salva.");
+    }
+
+    function avRapidoTirar(produto) {
+        const novo = Object.assign({}, avRapidoSite(produto).s);
+        novo.preco_promocional = "";
+        novo.promo_inicio = "";
+        novo.promo_fim = "";
+        avRapidoGravar(produto, novo, "Promoção tirada. O preço voltou ao normal.");
+    }
+
+    async function avRapidoGravar(produto, site, recado) {
+        if (!adminLocal) return showToast("Somente o administrador pode mexer na promoção.");
+        if (loading) return;
+        loading = true;
+        try {
+            await api("catalogo_salvar", {
+                produto_id: produto.id,
+                sku: produto.codigoExterno || "",
+                nome: produto.nome,
+                categoria: produto.categoria || "",
+                unidade: produto.unidade || "UN",
+                preco: Number(produto.preco || 0).toFixed(2),
+                catalogo: {
+                    tipo: produto.tipo,
+                    status: produto.status,
+                    descricao: produto.descricao || "",
+                    codigo_barras: produto.codigoBarras || "",
+                    imagens: getProductImages(produto),
+                    variacoes: getProductVariants(produto).map(function (v) {
+                        return { cor: v.cor, tamanho: v.tamanho, hex: sanitizeHex(v.hex) };
+                    }),
+                    site: site
+                }
+            });
+            avRapidoFechar();
+            await refreshProducts();
+            showToast(recado);
+        } catch (erro) {
+            showToast(erro.message);
+        } finally {
+            loading = false;
+        }
+    }
+
+
 `;
 
 export const REMENDOS = [
@@ -186,5 +380,21 @@ export const REMENDOS = [
 
   /* 5. a lista mostra quem esta no site */
   ['                    <span class="stock">${stockText}</span>\n                </div>',
-   '                    <span class="stock">${stockText}</span>\n                </div>\n                ${avSiteSelo(product)}']
+   '                    <span class="stock">${stockText}</span>\n                </div>\n                ${avSiteSelo(product)}'],
+
+  /* 6. os dois botoes de edicao rapida, junto dos outros do card */
+  ['                    <button class="danger" type="button" data-action="excluir" data-id="${escapeHTML(product.id)}">Excluir</button>\n                </div>',
+   '                    <button class="danger" type="button" data-action="excluir" data-id="${escapeHTML(product.id)}">Excluir</button>\n                    ${avRapidoBotoes(product)}\n                </div>'],
+
+  /* 7. o que cada um faz ao ser clicado */
+  ['        if (action === "edit") return openModal(product);',
+   `        if (action === "av-promo") {
+            const card = button.closest(".product-card");
+            if (card) avRapidoAbrir(card, product);
+            return;
+        }
+        if (action === "av-fora") {
+            return showToast("Este item está fora do site. Abra o cadastro e marque \\"Mostrar este item no site\\".");
+        }
+        if (action === "edit") return openModal(product);`]
 ];
