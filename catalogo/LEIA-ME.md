@@ -159,6 +159,15 @@ canais.
 teste da Meta (`+1 555-323-6067`), então é ele que o catálogo oferece. Assim
 que o número de verdade entrar na Central, o catálogo troca sozinho.
 
+## Guia da loja, para quem vende
+
+A dona da loja tem um passo a passo proprio, com a foto da tela real:
+https://claude.ai/artifact/NjeM9wh2arQXHqefWNczYw
+
+Ele cobre entrar no CRM, cadastrar o produto, cores e tamanhos, marcar
+"Mostrar este item no site", destaque, ordem e promocao com data, e o que o
+cliente ve e o que nao ve. Nao fala de tabela, funcao nem worker.
+
 ## Produtos de teste da Fashion Kids
 
 `teste/produtos-fashion-kids.sql` cria seis produtos com SKU `FK-TESTE-xx`:
