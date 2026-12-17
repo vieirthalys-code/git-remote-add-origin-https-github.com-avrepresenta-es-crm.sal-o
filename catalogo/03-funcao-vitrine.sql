@@ -111,7 +111,7 @@ BEGIN
       'titulo', v_loja.titulo,
       'chamada', v_loja.chamada,
       'descricao', v_loja.descricao,
-      'whatsapp', v_loja.whatsapp,
+      'whatsapp', public.crm_catalogo_whatsapp(v_loja.empresa_id, v_loja.whatsapp),
       'cores', jsonb_build_object('tinta', v_loja.cor_tinta, 'fundo', v_loja.cor_fundo, 'destaque', v_loja.cor_destaque),
       'logo', v_loja.logo_url,
       'banner', v_loja.banner_url,

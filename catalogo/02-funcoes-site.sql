@@ -129,7 +129,7 @@ BEGIN
 
   RETURN jsonb_build_object(
     'ok', TRUE,
-    'loja', jsonb_build_object('slug', v_loja.slug, 'titulo', v_loja.titulo, 'whatsapp', v_loja.whatsapp),
+    'loja', jsonb_build_object('slug', v_loja.slug, 'titulo', v_loja.titulo, 'whatsapp', public.crm_catalogo_whatsapp(v_loja.empresa_id, v_loja.whatsapp)),
     'itens', v_itens,
     'total', v_total,
     'aviso_geral', CASE

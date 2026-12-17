@@ -127,3 +127,40 @@ outra contra um PostgreSQL de verdade com os seis produtos reais. Sem rolagem
 na horizontal no computador nem no celular, sem erro de JavaScript, sacola
 sempre reconferida no servidor, pedido repetido não vira dois, e isolamento
 entre lojas testado nos dois sentidos.
+
+## O WhatsApp da loja sai do CRM, ninguém digita duas vezes
+
+O número que o catálogo usa vem do **canal conectado na Central de
+Atendimento** (`crm_atend_canais`, o ativo de menor slot). Quando a pessoa
+trocar o número lá, o site acompanha sozinho.
+
+O campo `whatsapp` do cadastro da loja virou reserva: só vale quando a
+empresa ainda não tem canal nenhum conectado. Sem os dois, o botão
+"Finalizar pelo WhatsApp" fica desligado e a sacola explica por quê.
+
+Quem faz essa escolha é `crm_catalogo_whatsapp(empresa_id, guardado)`, em
+`05-whatsapp-do-crm.sql`. Ela roda dentro das funções do site, que são
+SECURITY DEFINER, então o papel do site continua sem enxergar a tabela de
+canais.
+
+**Atenção para a AV Representações:** o canal conectado hoje é o número de
+teste da Meta (`+1 555-323-6067`), então é ele que o catálogo oferece. Assim
+que o número de verdade entrar na Central, o catálogo troca sozinho.
+
+## Produtos de teste da Fashion Kids
+
+`teste/produtos-fashion-kids.sql` cria seis produtos com SKU `FK-TESTE-xx`:
+com variação, com promoção ativa, esgotado, sem variação, um mostrando a
+quantidade e um **fora do site de propósito**. Para tirar todos, rode só os
+dois `DELETE` do começo do arquivo.
+
+## Uma armadilha do n8n, para não cair de novo
+
+O nó Postgres do n8n, quando a consulta é uma **expressão** (`{{ $json.sql }}`),
+coloca o valor com `String.replace` do JavaScript. Aí qualquer `$'` dentro do
+SQL vira um comando especial e **some**. Foi o que corrompeu a expressão
+regular de UUID (`{12}$'` virou `{12};`) e derrubou a primeira tentativa de
+trocar as funções.
+
+Quando o SQL vier de fora, não passe por expressão: faça o trabalho dentro
+do banco (`DO $do$ ... EXECUTE ... $do$`), que é como está hoje.
