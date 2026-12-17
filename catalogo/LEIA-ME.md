@@ -130,8 +130,10 @@ SITE=http://localhost:8787 node teste/navegar.mjs
 outra contra um PostgreSQL de verdade com os seis produtos reais. Mais 13 em
 `site/teste/sem-whatsapp.mjs`, para a loja sem número de WhatsApp, mais 8 em
 `site/teste/atalho-do-crm.mjs`, para o atalho `/ir/<empresa>/<produto>` que o
-botão "Ver no site" do CRM usa, e mais 19 em
-`site/teste/marca-e-carrinho.mjs`, para o logo da loja e o botão da sacola. Sem rolagem na horizontal no computador nem no
+botão "Ver no site" do CRM usa, mais 19 em
+`site/teste/marca-e-carrinho.mjs`, para o logo da loja e o botão da sacola, e
+mais 22 em `site/teste/voltar-e-escolher.mjs`, para o caminho de volta à vitrine
+e para escolher cor e tamanho. Sem rolagem na horizontal no computador nem no
 celular, sem erro de JavaScript, sacola sempre reconferida no servidor, pedido
 repetido não vira dois, e isolamento entre lojas testado nos dois sentidos.
 
@@ -154,6 +156,18 @@ aparece, porque não teria para onde levar.
 Um aviso para quem for mexer: a tela "Minha loja no site", no CRM, encolhe a
 imagem com `resizeImage`, que achata tudo em JPEG com fundo branco. Logo PNG
 com fundo transparente enviado por lá perde a transparência.
+
+## Dois detalhes que já travaram a compra
+
+Quando a loja tem domínio próprio, o `base` é vazio, e `href="${base}"` vira um
+link vazio: o navegador só recarrega a página em que a pessoa está. Todo link
+para a tela inicial passa pela função `inicio(base)`, que devolve `/` nesse
+caso. A página do produto e a sacola também têm um link de voltar escrito.
+
+Quem decide se uma cor ou um tamanho pode ser vendido é o campo `disponivel`,
+que o banco já devolve pronto. A quantidade só aparece quando a loja escolhe
+mostrar o estoque, então ela nunca pode ser a única resposta: lendo só a
+quantidade, toda opção de toda peça ficava riscada e ninguém conseguia comprar.
 
 ## O WhatsApp da loja sai do CRM, ninguém digita duas vezes
 

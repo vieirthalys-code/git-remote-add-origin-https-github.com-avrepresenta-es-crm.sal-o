@@ -73,6 +73,13 @@ function assinatura(texto) {
   return h.toString(36) + texto.length.toString(36);
 }
 
+/* Quando a loja tem dominio proprio, o "base" e vazio. Um href vazio nao leva
+   a lugar nenhum: o navegador so recarrega a pagina em que a pessoa esta. Por
+   isso todo link para a tela inicial passa por aqui. */
+function inicio(base) {
+  return base || "/";
+}
+
 export function marcaDaLoja(loja, base, qual) {
   const bruto = String((qual === "banner" ? loja.banner : loja.logo) || "").trim();
   if (!bruto) return "";
@@ -87,7 +94,7 @@ function topo(loja, base) {
   const logo = marcaDaLoja(loja, base, "logo");
   return `<header class="topo">
   <div class="faixa topo-grade">
-    <a class="marca" href="${escapar(base)}">
+    <a class="marca" href="${escapar(inicio(base))}">
       ${logo ? `<img class="logo-topo" src="${escapar(logo)}" alt="" loading="eager" decoding="async">` : ""}<span class="marca-nome">${escapar(loja.titulo)}</span>
     </a>
     <a class="botao-sacola" href="${escapar(base)}/sacola" data-ir-sacola>
@@ -128,7 +135,7 @@ function rodape(loja, base) {
     blocos.push(`<div><h2>Formas de pagamento</h2><p>${escapar(loja.pagamentos)}</p></div>`);
   }
   return `<footer class="rodape">
-  ${logo ? `<div class="faixa rodape-marca"><a href="${escapar(base)}" aria-label="${escapar(loja.titulo)}"><img src="${escapar(logo)}" alt="" loading="lazy" decoding="async"></a></div>` : ""}
+  ${logo ? `<div class="faixa rodape-marca"><a href="${escapar(inicio(base))}" aria-label="${escapar(loja.titulo)}"><img src="${escapar(logo)}" alt="" loading="lazy" decoding="async"></a></div>` : ""}
   ${blocos.length ? `<div class="faixa rodape-grade">${blocos.join("")}</div>` : ""}
   <div class="faixa creditos">${escapar(loja.titulo)} — o pedido é fechado pelo WhatsApp, sem pagamento neste site.</div>
 </footer>`;
@@ -220,7 +227,7 @@ export function paginaLoja(dados) {
   const navPaginas = paginas > 1
     ? `<nav class="faixa" aria-label="Páginas" style="padding-bottom:var(--entre-blocos);display:flex;gap:.6rem;flex-wrap:wrap">
         ${Array.from({ length: paginas }, (_, i) => i + 1).map((n) =>
-          `<a class="chip" aria-pressed="${n === pagina ? "true" : "false"}" href="${escapar(base)}?pagina=${n}${filtros.categoria ? "&categoria=" + encodeURIComponent(filtros.categoria) : ""}${filtros.busca ? "&busca=" + encodeURIComponent(filtros.busca) : ""}">${n}</a>`).join("")}
+          `<a class="chip" aria-pressed="${n === pagina ? "true" : "false"}" href="${escapar(inicio(base))}?pagina=${n}${filtros.categoria ? "&categoria=" + encodeURIComponent(filtros.categoria) : ""}${filtros.busca ? "&busca=" + encodeURIComponent(filtros.busca) : ""}">${n}</a>`).join("")}
        </nav>`
     : "";
 
@@ -298,6 +305,7 @@ export function paginaProduto(dados) {
   return cabecalhoDaLoja(loja, base, titulo, descricao, canonica, imagemSocial) +
     topo(loja, base) +
     `<main id="conteudo" class="faixa produto">
+      <p class="volta"><a href="${escapar(inicio(base))}">Voltar ao catálogo</a></p>
       ${galeria}
       <div class="ficha">
         <h1>${escapar(p.nome)}</h1>
@@ -337,13 +345,14 @@ export function paginaSacola(dados) {
     `<meta name="robots" content="noindex">` +
     topo(loja, base) +
     `<main id="conteudo" class="faixa sacola">
+      <p class="volta"><a href="${escapar(inicio(base))}">Continuar escolhendo</a></p>
       <section>
         <h1 style="margin:0 0 1rem;font-size:clamp(1.4rem,3vw,1.9rem);font-weight:500;letter-spacing:-.02em">Sua sacola</h1>
         <ul class="itens" data-itens></ul>
         <div class="vazio" data-sacola-vazia hidden>
           <h2>A sacola está vazia</h2>
           <p>Escolha os produtos no catálogo e eles aparecem aqui.</p>
-          <p><a class="botao" href="${escapar(base)}">Ver o catálogo</a></p>
+          <p><a class="botao" href="${escapar(inicio(base))}">Ver o catálogo</a></p>
         </div>
       </section>
       <aside class="resumo" data-resumo hidden>

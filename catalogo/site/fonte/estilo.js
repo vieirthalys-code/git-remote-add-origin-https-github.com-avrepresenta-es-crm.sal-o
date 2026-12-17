@@ -133,6 +133,10 @@ button,input,select,textarea{font:inherit;color:inherit}
 .vazio h2{color:var(--tinta);font-weight:500;font-size:1.2rem;margin:0 0 .5rem}
 
 /* ---------- produto ---------- */
+.volta{grid-column:1/-1;margin:0}
+.volta a{display:inline-flex;align-items:center;gap:.45rem;min-height:var(--area-toque);color:var(--apagado);text-decoration:none}
+.volta a::before{content:"\\2190";font-size:1.05em}
+.volta a:hover{color:var(--tinta)}
 .produto{display:grid;gap:clamp(1.5rem,4vw,3.5rem);padding-block:var(--entre-blocos);grid-template-columns:1fr}
 @media (min-width:60rem){.produto{grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);align-items:start}}
 .galeria{display:grid;gap:.6rem;max-width:32rem;align-self:start}

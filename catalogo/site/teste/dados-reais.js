@@ -52,4 +52,21 @@ export const PRODUTOS = [
     quantidade_disponivel: null }
 ];
 
+/* Uma peca com cor e tamanho à venda. A loja de verdade não tem nenhuma
+   assim, e sem ela o teste nunca passava pelo caminho de escolher a cor e o
+   tamanho. Entra só quando o servidor de teste sobe com PRODUTO_COM_VARIACOES,
+   para não mudar a contagem de produtos dos outros testes. */
+export const PRODUTO_VARIADO = {
+  id: "0c4e3f21-5d7a-4b88-9f10-2a6c8e4d1b33", nome: "Camiseta Listrada", marca: "", preco: 49.90,
+  imagens: [], destaque: false, novidade: false, categoria: "Roupas", descricao: "Malha leve.",
+  variacoes: [
+    { chave: "azul|p", cor: "Azul", tamanho: "P", hex: "#60A5FA", disponivel: true, quantidade_disponivel: null, estoque: 4 },
+    { chave: "azul|m", cor: "Azul", tamanho: "M", hex: "#60A5FA", disponivel: true, quantidade_disponivel: null, estoque: 2 },
+    { chave: "verde|p", cor: "Verde", tamanho: "P", hex: "#22C55E", disponivel: false, quantidade_disponivel: null, estoque: 0 }
+  ],
+  disponivel: true, em_promocao: false, preco_atual: 49.90, exibir_preco: true,
+  subcategoria: "", promo_termina_em: null, preco_promocional: null, desconto_percentual: null,
+  quantidade_disponivel: null
+};
+
 export const CATEGORIAS = ["adada", "Cosméticos"];

@@ -1,7 +1,12 @@
 /* Banco de mentira para o teste: responde igual ao de verdade, com os mesmos
    dados, para conferir o site inteiro sem precisar de conexao. */
 
-import { LOJA, PRODUTOS, CATEGORIAS } from "./dados-reais.js";
+import { LOJA, PRODUTOS, CATEGORIAS, PRODUTO_VARIADO } from "./dados-reais.js";
+
+/* A peca com cor e tamanho so entra quando o servidor de teste pede. */
+function catalogo() {
+  return globalThis.PRODUTO_COM_VARIACOES ? PRODUTOS.concat([PRODUTO_VARIADO]) : PRODUTOS;
+}
 
 export function abrir() { return { fingido: true, end: async () => {} }; }
 
@@ -12,7 +17,7 @@ function semAcento(t) {
 export async function vitrine(_sql, slug, filtros) {
   if (slug !== LOJA.slug) return { ok: false, erro: "LOJA_NAO_ENCONTRADA" };
   const f = filtros || {};
-  let lista = PRODUTOS.slice();
+  let lista = catalogo().slice();
   if (f.produto_id) lista = lista.filter((p) => p.id === f.produto_id);
   if (f.categoria) lista = lista.filter((p) => semAcento(p.categoria) === semAcento(f.categoria));
   if (f.busca) lista = lista.filter((p) => semAcento(p.nome).includes(semAcento(f.busca)));
@@ -37,7 +42,7 @@ export async function conferirSacola(_sql, slug, itens) {
   const saida = [];
   let total = 0, fora = 0, cortado = 0;
   for (const i of itens.slice(0, 30)) {
-    const p = PRODUTOS.find((x) => x.id === i.produto_id);
+    const p = catalogo().find((x) => x.id === i.produto_id);
     if (!p) { fora++; continue; }
     let disp = ESTOQUE[p.id] == null ? 0 : ESTOQUE[p.id];
     let cor = "", tamanho = "";
@@ -45,7 +50,7 @@ export async function conferirSacola(_sql, slug, itens) {
       const v = (p.variacoes || []).find((x) => x.chave === i.variacao);
       if (!v) { fora++; continue; }
       cor = v.cor; tamanho = v.tamanho;
-      disp = 0;
+      disp = v.estoque == null ? 0 : v.estoque;
     }
     if (disp <= 0) { fora++; continue; }
     let quantidade = i.quantidade;

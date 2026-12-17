@@ -134,7 +134,14 @@ export const NAVEGADOR = `
           if (grupo === "cor") return v.cor === valor && (!escolhido.tamanho || v.tamanho === escolhido.tamanho);
           return v.tamanho === valor && (!escolhido.cor || v.cor === escolhido.cor);
         });
-        var temAlgum = combina.some(function (v) { return Number(v.quantidade) > 0; });
+        /* Quem diz se a peca pode ser vendida e o campo "disponivel", que vem
+           pronto do servidor. A quantidade so aparece quando a loja escolhe
+           mostrar o estoque, entao ela nunca pode ser a unica resposta. */
+        var temAlgum = combina.some(function (v) {
+          if (typeof v.disponivel === "boolean") return v.disponivel;
+          var q = v.quantidade_disponivel != null ? v.quantidade_disponivel : v.quantidade;
+          return q == null || Number(q) > 0;
+        });
         op.disabled = combina.length > 0 && !temAlgum;
       });
     }
