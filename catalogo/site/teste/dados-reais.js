@@ -1,0 +1,55 @@
+/* Retrato dos dados que o banco devolve hoje para a loja av-representacoes.
+   Os valores sao os reais (nomes, precos, promocao, estoque, categorias).
+   As duas fotos sao geradas aqui so para exercitar o caminho da imagem: as
+   fotos de verdade ficam no banco e aparecem quando o site sobe no ar. */
+
+import { FOTO_A, FOTO_B } from "./fotos.js";
+
+const fotoBatom = FOTO_A;
+const fotoMaquiagem = FOTO_B;
+
+export const LOJA = {
+  logo: "", slug: "av-representacoes", banner: "",
+  cores: { fundo: "#f6f5f2", tinta: "#20201e", destaque: "#2b6e93" },
+  titulo: "AV Representações",
+  chamada: "Escolha, monte a sacola e finalize pelo WhatsApp.",
+  get whatsapp() { return globalThis.WHATSAPP_DE_TESTE || ""; },
+  descricao: "Catálogo de demonstração da AV Representações e Tecnologias.",
+  politica_trocas: ""
+};
+
+export const PRODUTOS = [
+  { id: "933787d3-1359-4426-b06d-a7825eab8b7b", nome: "Batom", marca: "", preco: 20.00,
+    imagens: [fotoBatom], destaque: true, novidade: false, categoria: "Cosméticos", descricao: "",
+    variacoes: [], disponivel: true, em_promocao: false, preco_atual: 20.00, exibir_preco: true,
+    subcategoria: "", promo_termina_em: null, preco_promocional: null, desconto_percentual: null,
+    quantidade_disponivel: null },
+  { id: "b0b9d2b9-2841-46aa-b9d5-7c25f1e7e1a0", nome: "Perfume Floral 30 ml", marca: "", preco: 35.00,
+    imagens: [], destaque: true, novidade: false, categoria: "", descricao: "",
+    variacoes: [], disponivel: true, em_promocao: true, preco_atual: 26.25, exibir_preco: true,
+    subcategoria: "", promo_termina_em: "2026-12-17T04:00:50.128468+00:00", preco_promocional: 26.25,
+    desconto_percentual: 25, quantidade_disponivel: null },
+  { id: "3af60b0f-e0b5-464a-b19a-180cf7ce8350", nome: "Delineador Preto", marca: "", preco: 14.90,
+    imagens: [], destaque: false, novidade: false, categoria: "", descricao: "",
+    variacoes: [], disponivel: true, em_promocao: false, preco_atual: 14.90, exibir_preco: true,
+    subcategoria: "", promo_termina_em: "2026-12-17T01:59:50.128468+00:00", preco_promocional: null,
+    desconto_percentual: null, quantidade_disponivel: null },
+  { id: "971d1163-4c63-4d92-851b-9e38d6788199", nome: "Sabonete Liquido Lavanda", marca: "", preco: 9.90,
+    imagens: [], destaque: false, novidade: true, categoria: "", descricao: "",
+    variacoes: [], disponivel: true, em_promocao: false, preco_atual: 9.90, exibir_preco: true,
+    subcategoria: "", promo_termina_em: null, preco_promocional: null, desconto_percentual: null,
+    quantidade_disponivel: null },
+  { id: "fd7f40ec-1ace-42ec-b7c8-74ad46f8622a", nome: "Batom Matte Cereja", marca: "", preco: 12.90,
+    imagens: [], destaque: false, novidade: false, categoria: "", descricao: "",
+    variacoes: [], disponivel: true, em_promocao: false, preco_atual: 12.90, exibir_preco: true,
+    subcategoria: "", promo_termina_em: null, preco_promocional: null, desconto_percentual: null,
+    quantidade_disponivel: null },
+  { id: "98629501-6bda-4cd3-a4e1-191f8d789ba3", nome: "Maquiagem", marca: "", preco: 35.00,
+    imagens: [fotoMaquiagem], destaque: false, novidade: false, categoria: "adada", descricao: "",
+    variacoes: [{ chave: "unica|", cor: "Unica", tamanho: "", hex: "#22C55E", disponivel: false, quantidade_disponivel: null }],
+    disponivel: false, em_promocao: false, preco_atual: 35.00, exibir_preco: true,
+    subcategoria: "", promo_termina_em: null, preco_promocional: null, desconto_percentual: null,
+    quantidade_disponivel: null }
+];
+
+export const CATEGORIAS = ["adada", "Cosméticos"];

@@ -1,0 +1,50 @@
+/* Sobe o worker aqui dentro, num endereco local, para o teste poder abrir o
+   site num navegador de verdade. */
+import { createServer } from "node:http";
+
+const guardados = new Map();
+globalThis.caches = {
+  default: {
+    async match(pedido) {
+      const chave = typeof pedido === "string" ? pedido : pedido.url;
+      const g = guardados.get(chave);
+      return g ? g.clone() : undefined;
+    },
+    async put(pedido, resposta) {
+      const chave = typeof pedido === "string" ? pedido : pedido.url;
+      guardados.set(chave, resposta.clone());
+    }
+  }
+};
+
+globalThis.WHATSAPP_DE_TESTE = process.env.WHATSAPP_DE_TESTE || "";
+
+const QUAL = process.env.QUAL_WORKER || "../pronto/worker-de-teste.js";
+const { default: worker } = await import(QUAL);
+const ambiente = { LOJA_PADRAO: "av-representacoes", BANCO_URL: process.env.BANCO_URL || "finge://local" };
+
+const servidor = createServer(async (req, res) => {
+  const url = "http://localhost:" + (process.env.PORTA || 8787) + req.url;
+  const pedacos = [];
+  for await (const p of req) pedacos.push(p);
+  const corpo = pedacos.length ? Buffer.concat(pedacos) : undefined;
+  const pedido = new Request(url, {
+    method: req.method,
+    headers: req.headers,
+    body: (req.method === "GET" || req.method === "HEAD") ? undefined : corpo
+  });
+  const espera = [];
+  try {
+    const r = await worker.fetch(pedido, ambiente, { waitUntil: (p) => espera.push(p) });
+    res.statusCode = r.status;
+    r.headers.forEach((v, k) => res.setHeader(k, v));
+    const bytes = Buffer.from(await r.arrayBuffer());
+    res.end(bytes);
+  } catch (e) {
+    res.statusCode = 500;
+    res.end("erro no teste: " + (e && e.stack || e));
+  }
+  await Promise.allSettled(espera);
+});
+
+servidor.listen(Number(process.env.PORTA || 8787), () => console.log("site de teste em http://localhost:" + (process.env.PORTA || 8787)));

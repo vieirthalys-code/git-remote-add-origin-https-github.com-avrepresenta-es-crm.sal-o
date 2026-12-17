@@ -1,0 +1,87 @@
+/* Banco de mentira para o teste: responde igual ao de verdade, com os mesmos
+   dados, para conferir o site inteiro sem precisar de conexao. */
+
+import { LOJA, PRODUTOS, CATEGORIAS } from "./dados-reais.js";
+
+export function abrir() { return { fingido: true, end: async () => {} }; }
+
+function semAcento(t) {
+  return String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+}
+
+export async function vitrine(_sql, slug, filtros) {
+  if (slug !== LOJA.slug) return { ok: false, erro: "LOJA_NAO_ENCONTRADA" };
+  const f = filtros || {};
+  let lista = PRODUTOS.slice();
+  if (f.produto_id) lista = lista.filter((p) => p.id === f.produto_id);
+  if (f.categoria) lista = lista.filter((p) => semAcento(p.categoria) === semAcento(f.categoria));
+  if (f.busca) lista = lista.filter((p) => semAcento(p.nome).includes(semAcento(f.busca)));
+  const limite = Math.min(48, Math.max(1, Number(f.limite) || 24));
+  const pagina = Math.max(1, Number(f.pagina) || 1);
+  const total = lista.length;
+  const pedaco = lista.slice((pagina - 1) * limite, pagina * limite);
+  return { ok: true, loja: LOJA, categorias: CATEGORIAS, total, pagina, limite, produtos: pedaco };
+}
+
+const ESTOQUE = {
+  "933787d3-1359-4426-b06d-a7825eab8b7b": 3,
+  "b0b9d2b9-2841-46aa-b9d5-7c25f1e7e1a0": 10,
+  "3af60b0f-e0b5-464a-b19a-180cf7ce8350": 14,
+  "971d1163-4c63-4d92-851b-9e38d6788199": 15,
+  "fd7f40ec-1ace-42ec-b7c8-74ad46f8622a": 12,
+  "98629501-6bda-4cd3-a4e1-191f8d789ba3": 0
+};
+
+export async function conferirSacola(_sql, slug, itens) {
+  if (slug !== LOJA.slug) return { ok: false, erro: "LOJA_NAO_ENCONTRADA" };
+  const saida = [];
+  let total = 0, fora = 0, cortado = 0;
+  for (const i of itens.slice(0, 30)) {
+    const p = PRODUTOS.find((x) => x.id === i.produto_id);
+    if (!p) { fora++; continue; }
+    let disp = ESTOQUE[p.id] == null ? 0 : ESTOQUE[p.id];
+    let cor = "", tamanho = "";
+    if (i.variacao) {
+      const v = (p.variacoes || []).find((x) => x.chave === i.variacao);
+      if (!v) { fora++; continue; }
+      cor = v.cor; tamanho = v.tamanho;
+      disp = 0;
+    }
+    if (disp <= 0) { fora++; continue; }
+    let quantidade = i.quantidade;
+    let aviso = null;
+    if (quantidade > disp) {
+      quantidade = disp; cortado++;
+      aviso = "Temos " + disp + " por enquanto, ajustei a quantidade.";
+    }
+    const unitario = p.preco_atual;
+    const subtotal = Math.round(unitario * quantidade * 100) / 100;
+    total += subtotal;
+    saida.push({
+      produto_id: p.id, variacao: i.variacao || "", cor, tamanho, nome: p.nome,
+      exibir_preco: p.exibir_preco, preco_unitario: unitario, em_promocao: p.em_promocao,
+      quantidade, quantidade_pedida: i.quantidade, subtotal,
+      tem_foto: (p.imagens || []).length > 0, aviso
+    });
+  }
+  return {
+    ok: true,
+    loja: { slug: LOJA.slug, titulo: LOJA.titulo, whatsapp: LOJA.whatsapp },
+    itens: saida,
+    total: Math.round(total * 100) / 100,
+    aviso_geral: fora && cortado ? "Tirei da lista o que saiu do ar e acertei a quantidade do resto. Dê uma conferida antes de enviar."
+      : fora ? "Tirei da lista o que saiu do ar. Dê uma conferida antes de enviar."
+      : cortado ? "Acertei a quantidade ao que temos agora." : null
+  };
+}
+
+export const intencoes = [];
+
+export async function registrarIntencao(sql, slug, itens, cliente) {
+  const r = await conferirSacola(sql, slug, itens);
+  if (!r.ok) return r;
+  if (!r.itens.length) return { ok: false, erro: "SACOLA_VAZIA" };
+  const jaTem = intencoes.find((i) => i.chave === cliente.chave);
+  if (!jaTem) intencoes.push({ chave: cliente.chave, total: r.total, itens: r.itens.length });
+  return { ok: true, loja: r.loja, itens: r.itens, total: r.total, aviso_geral: r.aviso_geral };
+}
