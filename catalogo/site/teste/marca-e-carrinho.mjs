@@ -135,6 +135,9 @@ marcar("o botao fica dentro da tela e da para apertar", medida.dentroDaTela && m
 await cel.ctx.close();
 
 /* ---------- a faixa de cima e o rodape no mesmo tom ---------- */
+/* Desde o cabecalho novo: o recado de como se compra fica na faixa bege, a
+   mesma do rodape; a barra com a marca, o menu e a sacola e branca, como no
+   modelo. Tudo de ponta a ponta. */
 
 {
   const ctxCor = await navegador.newContext();
@@ -144,30 +147,33 @@ await cel.ctx.close();
     const fundo = (s) => { const e = document.querySelector(s); return e ? getComputedStyle(e).backgroundColor : null; };
     const larg = (s) => { const e = document.querySelector(s); return e ? Math.round(e.getBoundingClientRect().width) : null; };
     return {
-      topo: fundo(".topo"), abertura: fundo(".abertura"), rodape: fundo(".rodape"),
+      aviso: fundo(".aviso-topo"), topo: fundo(".topo"), rodape: fundo(".rodape"),
       busca: fundo(".busca"), corpo: fundo("body"),
-      largTopo: larg(".topo"), largAbertura: larg(".abertura"), largRodape: larg(".rodape"),
+      largAviso: larg(".aviso-topo"), largTopo: larg(".topo"), largRodape: larg(".rodape"),
       tela: document.documentElement.clientWidth
     };
   });
-  marcar("o cabecalho tem o mesmo tom do rodape", cor.topo === cor.rodape, JSON.stringify(cor));
-  marcar("a faixa da busca tem o mesmo tom do rodape", cor.abertura === cor.rodape, JSON.stringify(cor));
-  marcar("a faixa de cima nao e a mesma cor do miolo", cor.abertura !== cor.corpo, cor.abertura + " x " + cor.corpo);
+  marcar("a faixa do recado tem o mesmo tom do rodape", !!cor.aviso && cor.aviso === cor.rodape, JSON.stringify(cor));
+  marcar("a faixa do recado nao e a mesma cor do miolo", cor.aviso !== cor.corpo, cor.aviso + " x " + cor.corpo);
+  marcar("a barra do cabecalho e branca, como no modelo", cor.topo === "rgb(255, 255, 255)", cor.topo);
   marcar("o campo de busca continua branco, para parecer campo", cor.busca === "rgb(255, 255, 255)", cor.busca);
   marcar("as faixas vao de ponta a ponta",
-    cor.largTopo === cor.tela && cor.largAbertura === cor.tela && cor.largRodape === cor.tela, JSON.stringify(cor));
+    cor.largAviso === cor.tela && cor.largTopo === cor.tela && cor.largRodape === cor.tela, JSON.stringify(cor));
 
-  /* na pagina do produto e na sacola o cabecalho mantem o tom */
+  /* na pagina do produto o cabecalho e o mesmo */
   const id = await q.evaluate(() => {
     const a = document.querySelector('.cartao a[href*="/produto/"]');
     return a ? a.getAttribute("href") : null;
   });
   if (id) {
     await q.goto(new URL(id, COM).href, { waitUntil: "load" });
-    const noProduto = await q.evaluate(() => getComputedStyle(document.querySelector(".topo")).backgroundColor);
-    marcar("na pagina do produto o cabecalho mantem o tom", noProduto === cor.rodape, noProduto);
+    const noProduto = await q.evaluate(() => ({
+      aviso: getComputedStyle(document.querySelector(".aviso-topo")).backgroundColor,
+      topo: getComputedStyle(document.querySelector(".topo")).backgroundColor
+    }));
+    marcar("na pagina do produto o cabecalho e o mesmo", noProduto.aviso === cor.rodape && noProduto.topo === cor.topo, JSON.stringify(noProduto));
   } else {
-    marcar("na pagina do produto o cabecalho mantem o tom", false, "nao achei link de produto");
+    marcar("na pagina do produto o cabecalho e o mesmo", false, "nao achei link de produto");
   }
   /* todo link tem de dar para apertar com o dedo */
   await q.goto(COM, { waitUntil: "load" });

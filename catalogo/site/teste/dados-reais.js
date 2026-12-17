@@ -9,7 +9,8 @@ const fotoBatom = FOTO_A;
 const fotoMaquiagem = FOTO_B;
 
 export const LOJA = {
-  get logo() { return globalThis.LOGO_DE_TESTE || ""; }, slug: "av-representacoes", banner: "",
+  get logo() { return globalThis.LOGO_DE_TESTE || ""; }, slug: "av-representacoes",
+  get banner() { return globalThis.BANNER_DE_TESTE || ""; },
   cores: { fundo: "#f6f5f2", tinta: "#20201e", destaque: "#2b6e93" },
   titulo: "AV Representações",
   chamada: "Escolha, monte a sacola e finalize pelo WhatsApp.",

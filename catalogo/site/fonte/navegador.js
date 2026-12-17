@@ -55,6 +55,38 @@ export const NAVEGADOR = `
     el.removeAttribute("hidden");
   }
 
+  /* ---------- a lupa do cabecalho ---------- */
+  /* A busca fica guardada numa gaveta embaixo da barra. A lupa abre e fecha;
+     ao abrir, o cursor ja vai para o campo. Esc fecha e devolve o foco. */
+  var lupa = document.querySelector("[data-abre-busca]");
+  var gaveta = document.getElementById("gaveta-busca");
+  if (lupa && gaveta) {
+    var mostrarGaveta = function (abrir) {
+      if (abrir) gaveta.removeAttribute("hidden"); else gaveta.setAttribute("hidden", "");
+      lupa.setAttribute("aria-expanded", abrir ? "true" : "false");
+    };
+    lupa.addEventListener("click", function () {
+      var abrir = gaveta.hasAttribute("hidden");
+      mostrarGaveta(abrir);
+      if (abrir) { var c = gaveta.querySelector("input"); if (c) c.focus(); }
+    });
+    gaveta.addEventListener("keydown", function (e) {
+      if (e.key === "Escape") { mostrarGaveta(false); lupa.focus(); }
+    });
+  }
+  /* Fora da vitrine nao ha o que filtrar ali mesmo: buscar leva de volta
+     para a vitrine, ja com a busca feita. */
+  var campoLink = document.querySelector("[data-busca-link]");
+  if (campoLink) {
+    campoLink.addEventListener("keydown", function (e) {
+      if (e.key !== "Enter") return;
+      e.preventDefault();
+      var termo = campoLink.value.trim();
+      var destino = campoLink.getAttribute("data-base") || "/";
+      location.href = destino + (termo ? "?busca=" + encodeURIComponent(termo) : "");
+    });
+  }
+
   /* ---------- vitrine: busca e categorias ---------- */
   if (DADOS.pagina === "loja") {
     var campoBusca = document.querySelector("[data-busca]");
@@ -64,6 +96,7 @@ export const NAVEGADOR = `
     if (marcado) filtro.categoria = marcado.getAttribute("data-categoria") || "";
     var espera = null;
     var pedidoAtual = 0;
+    var levarAoResultado = false;
 
     function buscar() {
       var meu = ++pedidoAtual;
@@ -79,6 +112,17 @@ export const NAVEGADOR = `
           area.removeAttribute("aria-busy");
           var url = BASE + (q.toString() ? "?" + q.toString() : "");
           history.replaceState(null, "", url);
+          if (levarAoResultado) {
+            levarAoResultado = false;
+            var barra = document.querySelector(".topo");
+            var alto = barra ? barra.getBoundingClientRect().height : 0;
+            var onde = area.getBoundingClientRect().top;
+            /* so rola se o resultado estiver escondido embaixo da foto */
+            if (onde > innerHeight * 0.6 || onde < alto) {
+              var reduzir = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+              window.scrollTo({ top: onde + scrollY - alto - 8, behavior: reduzir ? "auto" : "smooth" });
+            }
+          }
         })
         .catch(function () {
           if (meu !== pedidoAtual) return;
@@ -99,6 +143,7 @@ export const NAVEGADOR = `
         Array.prototype.forEach.call(document.querySelectorAll(".chip[data-categoria]"), function (c) {
           c.setAttribute("aria-pressed", c === chip ? "true" : "false");
         });
+        levarAoResultado = true;
         buscar();
       });
     });

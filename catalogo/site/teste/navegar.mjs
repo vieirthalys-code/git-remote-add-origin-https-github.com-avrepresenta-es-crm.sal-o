@@ -62,7 +62,8 @@ marcar("promocao vencida voltou ao preco cheio", precoDelineador === "R$ 14,90",
 
 await p.screenshot({ path: PASTA + "-vitrine-computador.png", fullPage: true });
 
-/* busca */
+/* busca: o campo fica numa gaveta, que a lupa do cabecalho abre */
+await p.click("[data-abre-busca]");
 await p.fill("[data-busca]", "batom");
 await p.waitForFunction(() => document.querySelectorAll(".cartao").length === 2, null, { timeout: 5000 }).catch(() => {});
 let qtd = await p.evaluate(() => document.querySelectorAll(".cartao").length);

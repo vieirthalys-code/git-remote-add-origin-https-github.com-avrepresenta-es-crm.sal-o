@@ -21,6 +21,7 @@ export const ESTILO = `
   --entre-blocos:clamp(1.1rem,2.8vw,3rem);
   --area-toque:3rem;
   --raio:.25rem;
+  --raio-cartao:.6rem;
 }
 html{-webkit-text-size-adjust:100%}
 body{
@@ -39,32 +40,81 @@ button,input,select,textarea{font:inherit;color:inherit}
 .faixa{max-width:var(--largura);margin-inline:auto;padding-inline:var(--respiro)}
 
 /* ---------- topo ---------- */
-/* A faixa de cima e o rodape usam o mesmo bege, para a pagina ter um comeco
-   e um fim do mesmo tom. Vao de ponta a ponta da tela; so o conteudo de
-   dentro e que respeita a largura de leitura. */
-.topo{background:var(--superficie);position:sticky;top:0;z-index:20}
-.abertura{background:var(--superficie);border-bottom:1px solid var(--linha)}
-.abertura+.faixa{padding-top:var(--entre-blocos)}
-.topo-grade{display:flex;align-items:center;gap:.9rem;min-height:4.75rem}
-.marca{display:flex;align-items:center;gap:.75rem;text-decoration:none;margin-right:auto;min-width:0}
-.marca img.logo-topo{height:3rem;width:auto;max-width:min(40vw,11rem);object-fit:contain;flex:none}
-.marca-nome{font-weight:500;letter-spacing:-.01em;font-size:1.05rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.botao-sacola{
-  display:inline-flex;align-items:center;gap:.5rem;min-height:var(--area-toque);flex:none;
-  padding:0 1.1rem;border:1px solid var(--tinta);background:var(--tinta);color:var(--papel);
-  border-radius:999px;cursor:pointer;text-decoration:none;white-space:nowrap;
+/* Tres andares. O recado de como se compra fica na faixa bege, a mesma do
+   rodape, para a pagina ter um comeco e um fim do mesmo tom; ele rola junto
+   com a pagina. A barra branca com a marca, o menu e a sacola fica grudada
+   no alto. A gaveta da busca so abre quando a pessoa toca na lupa. Tudo vai
+   de ponta a ponta da tela; so o conteudo de dentro respeita a largura. */
+.aviso-topo{background:var(--superficie);border-bottom:1px solid var(--linha)}
+.aviso-topo p{margin:0;min-height:2.6rem;display:flex;align-items:center;justify-content:center;gap:.5rem;font-size:.9rem;text-align:center;padding-block:.35rem}
+.icone-aviso{flex:none}
+.topo{background:var(--papel);border-bottom:1px solid var(--linha);position:sticky;top:0;z-index:20}
+.topo-grade{display:flex;align-items:center;gap:.4rem 1rem;min-height:5rem}
+.marca{display:flex;align-items:center;gap:.75rem;text-decoration:none;min-width:0;flex:none;max-width:22rem}
+.marca img.logo-topo{height:3.2rem;width:auto;max-width:min(40vw,11rem);object-fit:contain;flex:none}
+.marca-nome{font-weight:500;letter-spacing:-.01em;font-size:1.2rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* o menu: texto em caixa alta, e a categoria escolhida ganha um traco
+   embaixo, como aba. Entre a marca e o menu, um fio fino separa os dois. */
+.menu{display:flex;align-items:stretch;gap:.2rem;margin-right:auto;min-width:0;padding-left:1.1rem;border-left:1px solid var(--linha);align-self:center}
+.menu .chip{
+  position:relative;display:inline-flex;align-items:center;min-height:var(--area-toque);padding:0 .8rem;
+  border:0;background:none;border-radius:0;cursor:pointer;white-space:nowrap;text-decoration:none;
+  text-transform:uppercase;letter-spacing:.06em;font-size:.86rem;color:var(--apagado)
 }
-.botao-sacola:hover{background:var(--acao-sobre);border-color:var(--acao-sobre)}
+.menu .chip:hover{color:var(--tinta)}
+.menu .chip[aria-pressed="true"]{color:var(--tinta);background:none}
+.menu .chip[aria-pressed="true"]::after{content:"";position:absolute;left:.8rem;right:.8rem;bottom:.35rem;height:2px;background:var(--tinta);border-radius:2px}
+.topo-grade>.botao-icone{margin-left:auto}
+.menu+.botao-icone{margin-left:0}
+
+.botao-icone{
+  display:inline-grid;place-items:center;width:var(--area-toque);height:var(--area-toque);flex:none;
+  border:0;background:none;border-radius:999px;cursor:pointer;color:var(--tinta)
+}
+.botao-icone:hover,.botao-icone[aria-expanded="true"]{background:var(--superficie)}
+.botao-sacola{
+  display:inline-flex;align-items:center;gap:.55rem;min-height:var(--area-toque);flex:none;
+  padding:0 1.15rem;border:1px solid var(--tinta);background:var(--papel);color:var(--tinta);
+  border-radius:var(--raio);cursor:pointer;text-decoration:none;white-space:nowrap;
+}
+.botao-sacola:hover{background:var(--tinta);color:var(--papel)}
 .icone{flex:none}
 .conta-sacola{
   display:inline-grid;place-items:center;min-width:1.45rem;height:1.45rem;padding:0 .35rem;
-  background:var(--papel);color:var(--tinta);border-radius:999px;font-size:.78rem;font-weight:500
+  background:var(--tinta);color:var(--papel);border-radius:999px;font-size:.78rem;font-weight:500
 }
+.botao-sacola:hover .conta-sacola{background:var(--papel);color:var(--tinta)}
 .conta-sacola[hidden]{display:none}
+
+.gaveta{border-top:1px solid var(--linha);background:var(--papel)}
+.gaveta[hidden]{display:none}
+.gaveta .faixa{padding-block:.8rem}
+.gaveta .busca{max-width:40rem;margin-inline:auto}
+
+/* No celular o menu desce para uma segunda linha que corre de lado com o
+   dedo, e cada aba encaixa no lugar quando para. */
+@media (max-width:60rem){
+  .topo-grade{
+    display:grid;grid-template-columns:minmax(0,1fr) auto auto;
+    grid-template-areas:"marca lupa sacola" "menu menu menu";
+    column-gap:.5rem;row-gap:0;min-height:0;padding-block:.5rem 0
+  }
+  .marca{grid-area:marca;max-width:none}
+  .topo-grade>.botao-icone{grid-area:lupa;margin-left:0}
+  .botao-sacola{grid-area:sacola}
+  .menu{
+    grid-area:menu;margin:0 calc(-1 * var(--respiro));padding:0 calc(var(--respiro) - .8rem);border-left:0;
+    overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;min-width:0
+  }
+  .menu::-webkit-scrollbar{display:none}
+  .menu .chip{scroll-snap-align:start}
+}
 @media (max-width:40rem){
   .marca img.logo-topo{height:2.6rem}
-  .topo-grade{min-height:4.25rem;gap:.7rem}
-  .botao-sacola{padding:0 .9rem}
+  .marca-nome{font-size:1.05rem}
+  .botao-sacola{padding:0 .85rem}
+  .aviso-topo p{font-size:.84rem}
 }
 
 /* ---------- o botao que acompanha a rolagem ---------- */
@@ -78,21 +128,43 @@ button,input,select,textarea{font:inherit;color:inherit}
   box-shadow:0 .35rem 1.3rem rgba(0,0,0,.28)
 }
 .carrinho:hover{background:var(--acao-sobre)}
+/* no botao escuro de baixo, o numero volta a ser bolinha clara */
+.carrinho .conta-sacola{background:var(--papel);color:var(--tinta)}
 .carrinho[hidden]{display:none}
 @media (max-width:40rem){
   .carrinho{left:max(1rem,env(safe-area-inset-left,0px))}
 }
 
 /* ---------- capa ---------- */
-.capa{padding-block:var(--entre-blocos) 1.2rem}
+.capa{padding-block:var(--entre-blocos) .4rem}
 .capa h1{margin:0 0 .4rem;font-size:clamp(1.65rem,4.2vw,2.6rem);line-height:1.15;letter-spacing:-.02em;font-weight:500}
 .capa p{margin:0;max-width:46ch;color:var(--apagado)}
-.capa-banner{margin-bottom:1.4rem;border-radius:var(--raio);overflow:hidden;background:var(--moldura);aspect-ratio:21/6}
-.capa-banner img{width:100%;height:100%;object-fit:cover}
 
-/* ---------- filtros ---------- */
-.filtros{padding-block:1.2rem;display:flex;flex-wrap:wrap;gap:.6rem;align-items:center}
-.busca{flex:1 1 16rem;min-width:0;max-width:26rem;display:flex;align-items:center;gap:.5rem;border:1px solid var(--linha-controle);border-radius:var(--raio);padding-inline:.75rem;min-height:var(--area-toque);background:var(--papel)}
+/* A capa com foto vai de ponta a ponta. No computador, o logo e a frase da
+   loja ficam a esquerda, sobre uma sombra que escurece so aquele lado: letra
+   branca precisa de fundo escuro para ser lida em qualquer foto. No celular
+   nao cabe texto sobre a foto sem cobrir as criancas, entao a frase desce
+   para baixo dela, em letra escura sobre o branco. */
+.capa-foto{position:relative;background:var(--moldura)}
+.capa-imagem{position:relative;aspect-ratio:12/5;max-height:34rem;width:100%;overflow:hidden}
+.capa-imagem img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 35%}
+.capa-texto{position:absolute;inset:0;margin-inline:auto;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:1rem;color:#fff}
+.capa-foto::before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(90deg,rgba(15,15,13,.6) 0%,rgba(15,15,13,.32) 34%,rgba(15,15,13,0) 58%)}
+.capa-texto{z-index:2}
+.capa-logo{width:auto;height:clamp(6rem,13vw,10rem);filter:drop-shadow(0 .25rem .6rem rgba(0,0,0,.25))}
+.capa-texto h1{margin:0;font-size:clamp(1.9rem,4.2vw,3.4rem);line-height:1.08;letter-spacing:-.025em;font-weight:500;max-width:13ch;text-wrap:balance;text-shadow:0 1px 14px rgba(0,0,0,.25)}
+@media (max-width:40rem){
+  .capa-foto{background:var(--papel)}
+  .capa-foto::before{content:none}
+  .capa-imagem{aspect-ratio:4/3}
+  .capa-imagem img{object-position:56% 35%}
+  .capa-texto{position:static;color:var(--tinta);padding-block:1.2rem .2rem;gap:.6rem}
+  .capa-logo{display:none}
+  .capa-texto h1{font-size:1.75rem;max-width:none;text-shadow:none}
+}
+
+/* ---------- busca ---------- */
+.busca{flex:1 1 16rem;min-width:0;max-width:26rem;display:flex;align-items:center;gap:.55rem;border:1px solid var(--linha-controle);border-radius:var(--raio);padding-inline:.8rem;min-height:var(--area-toque);background:var(--papel);color:var(--apagado)}
 .busca:focus-within{border-color:var(--tinta)}
 .busca input{flex:1;min-width:0;border:0;background:none;padding:.5rem 0}
 .busca input:focus{outline:none}
@@ -110,24 +182,40 @@ button,input,select,textarea{font:inherit;color:inherit}
   display:grid;gap:clamp(1rem,2.2vw,1.8rem);
   grid-template-columns:repeat(auto-fill,minmax(min(100%,15.5rem),1fr));
 }
-@media (max-width:40rem){
-  .grade{grid-template-columns:repeat(auto-fill,minmax(min(100%,10.5rem),1fr));gap:1rem .8rem}
-  .cartao h2{font-size:.95rem;margin-top:.6rem}
-  .cartao .categoria{font-size:.8rem}
+/* Cada peca fica numa moldura propria: borda fina, cantos redondos, foto em
+   cima e o texto embaixo com folga. O cartao inteiro abre o produto. */
+.cartao{
+  position:relative;display:flex;flex-direction:column;height:100%;
+  background:var(--papel);border:1px solid var(--linha);border-radius:var(--raio-cartao);overflow:hidden;
+  transition:border-color .2s ease,box-shadow .2s ease,transform .2s ease
 }
-.cartao{display:flex;flex-direction:column;height:100%}
-.cartao a.foto{display:block;text-decoration:none;background:var(--moldura);border-radius:var(--raio);overflow:hidden;aspect-ratio:4/5;position:relative}
+.cartao:hover{border-color:var(--linha-controle);box-shadow:0 .9rem 1.6rem -1rem rgba(32,32,30,.45);transform:translateY(-2px)}
+.cartao:focus-within{border-color:var(--tinta)}
+.cartao a.foto{display:block;text-decoration:none;background:var(--moldura);border-bottom:1px solid var(--linha);overflow:hidden;aspect-ratio:4/5;position:relative}
 .cartao a.foto img{width:100%;height:100%;object-fit:cover;transition:transform .35s ease}
-.cartao a.foto:hover img{transform:scale(1.03)}
+.cartao:hover a.foto img{transform:scale(1.03)}
+.cartao-texto{display:flex;flex-direction:column;flex:1;padding:.85rem 1rem 1rem}
 .sem-foto{width:100%;height:100%;display:grid;place-items:center;color:var(--apagado);font-size:.85rem;text-align:center;padding:1rem;text-decoration:none}
 .selos{position:absolute;inset:auto auto .6rem .6rem;display:flex;gap:.35rem;flex-wrap:wrap}
 .selo{background:var(--tinta);color:var(--papel);font-size:.72rem;letter-spacing:.02em;padding:.25rem .5rem;border-radius:var(--raio)}
 .selo.claro{background:var(--aviso);color:var(--aviso-tinta)}
 .selo.esgotado{background:var(--papel);color:var(--apagado);border:1px solid var(--linha-controle)}
-.cartao h2{margin:.75rem 0 .2rem;font-size:1rem;font-weight:500;line-height:1.35}
+.cartao h2{margin:0 0 .2rem;font-size:1rem;font-weight:500;line-height:1.35}
 .cartao h2 a{text-decoration:none}
-.cartao h2 a:hover{text-decoration:underline;text-underline-offset:.18em}
+.cartao h2 a::after{content:"";position:absolute;inset:0;z-index:1}
+.cartao h2 a:focus-visible{outline:none}
+.cartao:has(h2 a:focus-visible){outline:3px solid var(--foco);outline-offset:2px}
+.cartao:hover h2 a{text-decoration:underline;text-underline-offset:.18em}
 .cartao .categoria{margin:0;color:var(--apagado);font-size:.85rem}
+.cartao .precos{margin-top:auto;padding-top:.6rem}
+.cartao .preco{font-size:1.05rem}
+@media (max-width:40rem){
+  .grade{grid-template-columns:repeat(auto-fill,minmax(min(100%,10rem),1fr));gap:.8rem .7rem}
+  .cartao-texto{padding:.65rem .7rem .8rem}
+  .cartao h2{font-size:.95rem}
+  .cartao .categoria{font-size:.8rem}
+}
+@media (prefers-reduced-motion:reduce){.cartao,.cartao a.foto img{transition:none}.cartao:hover{transform:none}.cartao:hover a.foto img{transform:none}}
 .precos{margin-top:.45rem;display:flex;align-items:baseline;gap:.5rem;flex-wrap:wrap}
 .preco{font-weight:500}
 .preco-antigo{color:var(--apagado);text-decoration:line-through;font-size:.9rem}
@@ -145,7 +233,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .produto{display:grid;gap:clamp(1.5rem,4vw,3.5rem);padding-block:var(--entre-blocos);grid-template-columns:1fr}
 @media (min-width:60rem){.produto{grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);align-items:start}}
 .galeria{display:grid;gap:.6rem;max-width:32rem;align-self:start}
-.galeria .principal{background:var(--moldura);border-radius:var(--raio);overflow:hidden;aspect-ratio:4/5}
+.galeria .principal{background:var(--moldura);border:1px solid var(--linha);border-radius:var(--raio-cartao);overflow:hidden;aspect-ratio:4/5}
 .galeria .principal img{width:100%;height:100%;object-fit:cover}
 .miniaturas{display:flex;gap:.5rem;flex-wrap:wrap;list-style:none;margin:0;padding:0}
 .miniaturas button{width:4.25rem;height:4.25rem;padding:0;border:1px solid var(--linha);background:var(--moldura);border-radius:var(--raio);overflow:hidden;cursor:pointer}
@@ -190,7 +278,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 @media (min-width:58rem){.sacola{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);align-items:start}}
 .itens{list-style:none;margin:0;padding:0;border-top:1px solid var(--linha)}
 .item{display:grid;grid-template-columns:5rem 1fr;gap:1rem;padding:1.1rem 0;border-bottom:1px solid var(--linha)}
-.item .foto{background:var(--moldura);border-radius:var(--raio);overflow:hidden;aspect-ratio:4/5}
+.item .foto{background:var(--moldura);border:1px solid var(--linha);border-radius:var(--raio-cartao);overflow:hidden;aspect-ratio:4/5}
 .item .foto img{width:100%;height:100%;object-fit:cover}
 .item h3{margin:0 0 .2rem;font-size:1rem;font-weight:500}
 .item .variacao{margin:0 0 .5rem;color:var(--apagado);font-size:.88rem}
@@ -213,20 +301,60 @@ button,input,select,textarea{font:inherit;color:inherit}
 .campo input:focus,.campo textarea:focus{outline:none;border-color:var(--tinta)}
 
 /* ---------- rodapé ---------- */
+/* Quatro colunas separadas por fio fino no computador; no tablet a marca fica
+   sozinha em cima e o resto em duas colunas; no celular tudo empilha. */
 .rodape{border-top:1px solid var(--linha);background:var(--superficie);margin-top:var(--entre-blocos)}
-.rodape-marca{padding-top:2rem}
-.rodape-marca img{height:4.5rem;width:auto;max-width:min(66vw,16rem);object-fit:contain}
-.rodape-grade{display:grid;gap:1.5rem;padding-block:2rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr))}
-.rodape-marca+.rodape-grade{padding-top:1.2rem}
-.rodape h2{margin:0 0 .5rem;font-size:.82rem;letter-spacing:.08em;text-transform:uppercase;color:var(--apagado);font-weight:500}
-.rodape p,.rodape ul{margin:0;color:var(--apagado);font-size:.92rem}
+.rodape-grade{
+  display:grid;gap:2rem 0;padding-block:clamp(2rem,4vw,3.2rem);
+  grid-template-columns:minmax(0,1.1fr) minmax(0,.8fr) minmax(0,1.3fr) minmax(0,1.2fr)
+}
+.rodape-grade>*{min-width:0}
+.rodape-grade>*+*{border-left:1px solid var(--linha);padding-left:clamp(1.5rem,2.6vw,2.6rem)}
+.rodape-grade>:not(:last-child){padding-right:clamp(1.5rem,2.6vw,2.6rem)}
+.rodape-loja{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:.7rem}
+.rodape-marca img{display:block;height:7.5rem;width:auto;max-width:min(66vw,15rem);object-fit:contain}
+.rodape .rodape-nome{margin:0;font-size:1.5rem;font-weight:500;color:var(--tinta)}
+.rodape .rodape-frase{margin:0;max-width:18ch;font-size:1.2rem;line-height:1.3;color:var(--tinta);text-wrap:balance}
+.rodape h2{margin:0 0 .9rem;font-size:1.3rem;font-weight:500;letter-spacing:-.01em;color:var(--tinta)}
+.rodape p,.rodape ul{margin:0;color:var(--tinta);font-size:1rem}
 .rodape ul{list-style:none;padding:0;display:grid}
-/* no celular o dedo precisa de alvo, entao cada link do rodape ocupa a
-   altura minima de toque em vez da altura da letra */
+/* cada link do rodape ocupa altura de dedo, nao so a altura da letra */
 .rodape a{text-decoration:none;display:inline-flex;align-items:center;min-height:var(--area-toque)}
 .rodape a:hover{text-decoration:underline;text-underline-offset:.18em}
-.creditos{border-top:1px solid var(--linha);padding-block:1rem;color:var(--apagado);font-size:.85rem}
+.rodape-explore a{min-height:2.5rem}
+.rodape-passo{display:flex;align-items:flex-start;gap:1rem;max-width:30ch}
+.rodape-passo span{padding-top:.35rem;line-height:1.5}
+.icone-grande{flex:none}
+.rodape .rodape-fone{display:flex;align-items:center;gap:.75rem;font-size:1.3rem;letter-spacing:.01em;margin-bottom:1.1rem;font-variant-numeric:tabular-nums}
+.rodape .botao-zap{
+  display:inline-flex;align-items:center;justify-content:center;min-height:3rem;padding:0 1.5rem;
+  border:1px solid var(--tinta);border-radius:var(--raio-cartao);background:transparent;color:var(--tinta);font-weight:500
+}
+.rodape .botao-zap:hover{background:var(--tinta);color:var(--papel);text-decoration:none}
+.rodape-contato p+p{margin-top:.5rem;color:var(--apagado)}
+.rodape-mais{display:grid;gap:1.5rem;padding-block:0 2rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr))}
+.rodape-mais h2{font-size:1.05rem;margin-bottom:.4rem}
+.rodape-mais p{color:var(--apagado);font-size:.95rem}
+.creditos{
+  border-top:1px solid var(--linha);padding-block:1.1rem;color:var(--apagado);font-size:.88rem;
+  display:flex;flex-wrap:wrap;justify-content:space-between;gap:.4rem 2rem
+}
 body.com-carrinho .creditos{padding-bottom:calc(5.5rem + env(safe-area-inset-bottom,0px))}
+@media (max-width:60rem){
+  .rodape-grade{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:2rem 2rem}
+  .rodape-grade>*+*{border-left:0;padding-left:0}
+  .rodape-grade>:not(:last-child){padding-right:0}
+  .rodape-loja{grid-column:1/-1;padding-bottom:1.8rem;border-bottom:1px solid var(--linha)}
+}
+@media (max-width:40rem){
+  .rodape-grade{grid-template-columns:minmax(0,1fr);gap:1.8rem}
+  .rodape-marca img{height:6rem}
+  .rodape h2{font-size:1.15rem;margin-bottom:.6rem}
+  .rodape .rodape-frase{font-size:1.1rem}
+  .rodape .rodape-fone{font-size:1.2rem}
+  .rodape .botao-zap{width:100%}
+  .creditos{flex-direction:column}
+}
 
 /* ---------- aviso de página ---------- */
 .aviso-pagina{max-width:46ch;margin:0 auto;padding:5rem var(--respiro)}

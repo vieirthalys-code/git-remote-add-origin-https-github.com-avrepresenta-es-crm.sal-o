@@ -120,28 +120,30 @@ Variáveis do worker:
 ```
 cd site
 node montar-teste.mjs                     # banco de mentira
-PORTA=8787 node teste/servidor.mjs &
+WHATSAPP_DE_TESTE=5511999999999 PORTA=8787 node teste/servidor.mjs &
 node teste/navegar.mjs                    # ja aponta para .../av-representacoes
 ```
 
-Os outros quatro testes precisam do site no ar em mais de uma porta ao mesmo
-tempo (com e sem logo, com e sem WhatsApp). Cada arquivo de teste comeca com
-um "Como rodar" dizendo quais portas subir e com quais variaveis.
+Os outros testes precisam do site no ar em mais de uma porta ao mesmo tempo
+(com e sem logo, com e sem banner, com e sem WhatsApp). Cada arquivo de teste
+comeca com um "Como rodar" dizendo quais portas subir e com quais variaveis.
 
 ## O que foi conferido
 
-18 testes de navegador passaram duas vezes: uma contra o banco de mentira e
-outra contra um PostgreSQL de verdade com os seis produtos reais. Mais 13 em
-`site/teste/sem-whatsapp.mjs`, para a loja sem número de WhatsApp, mais 8 em
-`site/teste/atalho-do-crm.mjs`, para o atalho `/ir/<empresa>/<produto>` que o
-botão "Ver no site" do CRM usa, mais 19 em
-`site/teste/marca-e-carrinho.mjs`, para o logo da loja, o botão da sacola, as
-faixas bege e o tamanho dos alvos de toque, e mais 22 em
-`site/teste/voltar-e-escolher.mjs`, para o caminho de volta à vitrine e para
-escolher cor e tamanho. São 87 ao todo. Sem rolagem na horizontal no
-computador nem no celular, sem erro de JavaScript, sacola sempre reconferida
-no servidor, pedido repetido não vira dois, e isolamento entre lojas testado
-nos dois sentidos.
+| Arquivo em `site/teste/` | Conferências | O que cobre |
+| --- | --- | --- |
+| `navegar.mjs` | 18 | vitrine, busca, filtro, produto, sacola e pedido (rodou também contra um PostgreSQL de verdade com os produtos reais) |
+| `sem-whatsapp.mjs` | 13 | loja sem número de WhatsApp |
+| `atalho-do-crm.mjs` | 8 | o atalho `/ir/<empresa>/<produto>` do botão "Ver no site" do CRM |
+| `marca-e-carrinho.mjs` | 26 | logo, botão da sacola, tons das faixas e tamanho dos alvos de toque |
+| `voltar-e-escolher.mjs` | 22 | caminho de volta à vitrine e escolha de cor e tamanho |
+| `cabecalho-e-banner.mjs` | 30 | cabeçalho (recado, menu, lupa, sacola) e a foto da capa, no computador e no celular |
+| `cartoes.mjs` | 18 | moldura de cada peça na vitrine, cartão inteiro clicável, teclado |
+| `rodape.mjs` | 22 | rodapé de quatro colunas no computador, tablet, celular e loja sem WhatsApp |
+
+São 157 ao todo. Sem rolagem na horizontal no computador nem no celular, sem
+erro de JavaScript, sacola sempre reconferida no servidor, pedido repetido não
+vira dois, e isolamento entre lojas testado nos dois sentidos.
 
 ## O logo da loja e o botão da sacola
 
@@ -165,12 +167,33 @@ transparente enviado por lá virava um quadrado branco aparecendo no rodapé
 bege. Desde 17/12/2026 ela usa o `avLojaEncolher`, que só vira JPEG quando a
 imagem não tem transparência nenhuma (`catalogo/crm/remendos.mjs`).
 
-## As faixas bege e o endereço do visual
+## Cabeçalho, capa, cartões e rodapé
 
-A primeira faixa, do topo até embaixo da busca, e o rodapé usam o mesmo bege
-(`--superficie`), de ponta a ponta da tela; só o conteúdo de dentro respeita a
-largura de leitura. Cada link do rodapé ocupa a altura mínima de toque
-(`--area-toque`, 3 rem), para o dedo acertar no celular.
+Desde 17/12/2026 a página segue o modelo enviado naquele dia, na mesma letra
+(DM Sans) e nas cores da própria loja, sem rosa:
+
+- **Cabeçalho**: uma faixa fina no tom de fundo da loja com "Escolha suas
+  peças e finalize pelo WhatsApp" (só aparece se a loja tem WhatsApp); embaixo,
+  a barra branca que fica grudada no alto, com logo e nome, o menu de
+  categorias (com "Tudo" sublinhado quando nada está filtrado), a lupa que abre
+  a busca e o botão "Sacola" vazado. No celular, logo, lupa e sacola ficam numa
+  linha e o menu rola de lado embaixo.
+- **Capa**: com banner cadastrado, a foto vai de ponta a ponta com o logo e a
+  chamada da loja por cima (no celular a chamada desce para baixo da foto, para
+  não cobrir as crianças). Sem banner, fica só o nome e a chamada.
+- **Cartões**: cada peça numa moldura com borda fina e cantos redondos, foto em
+  cima e nome, categoria e preço embaixo; os preços da mesma linha ficam
+  alinhados e o cartão inteiro abre o produto.
+- **Rodapé**: quatro colunas separadas por fio fino. Logo com a chamada da
+  loja; "Explore" com Início e as categorias; "Como comprar"; "Fale com a
+  gente" com o número e o botão "Falar pelo WhatsApp". Embaixo, os direitos da
+  loja à esquerda e "Desenvolvido por AV Representações e Tecnologias" à
+  direita. O que a loja ainda não preencheu (sobre a loja, trocas) não aparece.
+
+A faixa de cima e o rodapé usam o mesmo tom (`--superficie`, a cor de fundo
+escolhida no CRM), de ponta a ponta da tela; só o conteúdo de dentro respeita a
+largura de leitura. Cada link do rodapé tem pelo menos 40 px de altura, para o
+dedo acertar no celular.
 
 O visual e o comportamento ficam guardados no navegador por um ano, para a
 loja abrir rápido. Com um número de versão escrito na mão, quem já tinha

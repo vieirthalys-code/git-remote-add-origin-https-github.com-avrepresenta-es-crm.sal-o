@@ -98,17 +98,62 @@ export function marcaDaLoja(loja, base, qual) {
 
 const ICONE_SACOLA = `<svg class="icone" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5.6 7.6h12.8l-1.1 12.1a1.6 1.6 0 0 1-1.6 1.4H8.3a1.6 1.6 0 0 1-1.6-1.4Z"/><path d="M8.9 10.2V6.9a3.1 3.1 0 0 1 6.2 0v3.3"/></svg>`;
 
-function topo(loja, base) {
+const ICONE_BUSCA = `<svg class="icone" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="10.8" cy="10.8" r="6.3"/><path d="m15.4 15.4 4.1 4.1"/></svg>`;
+
+const ICONE_WHATS = `<svg class="icone-aviso" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M12 2.2a9.75 9.75 0 0 0-8.3 14.86L2.3 21.8l4.86-1.36A9.75 9.75 0 1 0 12 2.2Zm0 1.8a7.95 7.95 0 1 1-4.1 14.76l-.3-.18-2.6.73.74-2.54-.2-.31A7.95 7.95 0 0 1 12 4Zm-3.3 3.6c-.17 0-.44.06-.67.31-.23.25-.88.86-.88 2.1s.9 2.44 1.03 2.6c.13.18 1.76 2.8 4.33 3.82 2.14.84 2.58.68 3.04.63.46-.04 1.49-.6 1.7-1.19.21-.59.21-1.09.15-1.2-.06-.1-.23-.16-.48-.29-.25-.12-1.49-.73-1.72-.81-.23-.09-.4-.13-.56.12-.17.25-.65.8-.79.97-.15.17-.29.19-.54.06-.25-.12-1.06-.39-2.02-1.24-.75-.66-1.25-1.48-1.4-1.73-.14-.25-.01-.38.11-.5.11-.12.25-.3.37-.44.13-.15.17-.25.25-.42.09-.17.04-.31-.02-.44-.06-.12-.55-1.37-.76-1.87-.2-.49-.4-.42-.55-.43h-.47Z"/></svg>`;
+
+/* O menu de categorias. Na vitrine sao botoes, porque o filtro acontece ali
+   mesmo, sem recarregar; nas outras telas sao links que levam de volta para a
+   vitrine ja filtrada. A classe "chip" fica nos dois casos, porque e por ela
+   que o navegador.js reconhece o filtro. */
+function menuCategorias(base, categorias, atual, naVitrine) {
+  const lista = categorias || [];
+  if (!lista.length) return "";
+  const itens = [""].concat(lista).map((c) => {
+    const ligado = (c || "") === (atual || "");
+    const rotulo = c || "Tudo";
+    if (naVitrine) {
+      return `<button type="button" class="chip" data-categoria="${escapar(c)}" aria-pressed="${ligado ? "true" : "false"}">${escapar(rotulo)}</button>`;
+    }
+    const endereco = c ? `${inicio(base)}?categoria=${encodeURIComponent(c)}` : inicio(base);
+    return `<a class="chip" href="${escapar(endereco)}">${escapar(rotulo)}</a>`;
+  }).join("");
+  return `<nav class="menu" aria-label="Categorias">${itens}</nav>`;
+}
+
+/* O cabecalho tem tres andares: o recado de como se compra aqui, que rola
+   junto com a pagina; a barra com a marca, o menu e a sacola, que fica
+   grudada no alto; e a gaveta da busca, que so abre quando a pessoa pede. */
+function topo(loja, base, opcoes) {
+  const o = opcoes || {};
   const logo = marcaDaLoja(loja, base, "logo");
-  return `<header class="topo">
+  const menu = menuCategorias(base, o.categorias, o.categoria, !!o.vitrine);
+  const busca = o.vitrine
+    ? `<input type="search" name="busca" placeholder="Buscar produto" value="${escapar(o.busca || "")}" data-busca autocomplete="off">`
+    : `<input type="search" name="busca" placeholder="Buscar produto" data-busca-link data-base="${escapar(inicio(base))}" autocomplete="off">`;
+  const aberta = !!(o.vitrine && o.busca);
+  return `${loja.whatsapp ? `<div class="aviso-topo"><p class="faixa">${ICONE_WHATS}<span>Escolha suas peças e finalize pelo WhatsApp</span></p></div>` : ""}
+<header class="topo">
   <div class="faixa topo-grade">
     <a class="marca" href="${escapar(inicio(base))}">
       ${logo ? `<img class="logo-topo" src="${escapar(logo)}" alt="" loading="eager" decoding="async">` : ""}<span class="marca-nome">${escapar(loja.titulo)}</span>
     </a>
+    ${menu}
+    <button type="button" class="botao-icone" data-abre-busca aria-expanded="${aberta ? "true" : "false"}" aria-controls="gaveta-busca">
+      ${ICONE_BUSCA}<span class="so-leitor">Buscar produto</span>
+    </button>
     <a class="botao-sacola" href="${escapar(base)}/sacola" data-ir-sacola>
       ${ICONE_SACOLA}<span>Sacola</span>
       <span class="conta-sacola" data-conta-sacola hidden>0</span>
     </a>
+  </div>
+  <div class="gaveta" id="gaveta-busca"${aberta ? "" : " hidden"}>
+    <div class="faixa">
+      <label class="busca">
+        ${ICONE_BUSCA}<span class="so-leitor">Buscar produto</span>
+        ${busca}
+      </label>
+    </div>
   </div>
 </header>`;
 }
@@ -122,30 +167,50 @@ function carrinho(base) {
   </a>`;
 }
 
-function rodape(loja, base) {
+/* O rodape tem quatro colunas: a marca com a frase da loja, os atalhos para as
+   categorias, como se compra aqui e o contato. Embaixo de tudo, os direitos e
+   quem fez o site. O que a loja ainda nao preencheu simplesmente nao aparece. */
+const ICONE_SACOLA_GRANDE = `<svg class="icone-grande" width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5.6 7.6h12.8l-1.1 12.1a1.6 1.6 0 0 1-1.6 1.4H8.3a1.6 1.6 0 0 1-1.6-1.4Z"/><path d="M8.9 10.2V6.9a3.1 3.1 0 0 1 6.2 0v3.3"/></svg>`;
+
+function rodape(loja, base, categorias) {
   const logo = marcaDaLoja(loja, base, "logo");
+  const colunas = [];
+
+  colunas.push(`<div class="rodape-loja">
+      ${logo
+        ? `<div class="rodape-marca"><a href="${escapar(inicio(base))}" aria-label="${escapar(loja.titulo)}"><img src="${escapar(logo)}" alt="" loading="lazy" decoding="async"></a></div>`
+        : `<p class="rodape-nome"><a href="${escapar(inicio(base))}">${escapar(loja.titulo)}</a></p>`}
+      ${loja.chamada ? `<p class="rodape-frase">${escapar(loja.chamada)}</p>` : ""}
+    </div>`);
+
+  const atalhos = [`<li><a href="${escapar(inicio(base))}">Início</a></li>`].concat(
+    (categorias || []).map((c) =>
+      `<li><a href="${escapar(`${inicio(base)}?categoria=${encodeURIComponent(c)}`)}">${escapar(c)}</a></li>`));
+  colunas.push(`<nav class="rodape-bloco rodape-explore" aria-labelledby="rodape-explore"><h2 id="rodape-explore">Explore</h2><ul>${atalhos.join("")}</ul></nav>`);
+
+  colunas.push(`<div class="rodape-bloco"><h2>Como comprar</h2><p class="rodape-passo">${ICONE_SACOLA_GRANDE}<span>${loja.whatsapp
+    ? "Escolha suas peças, adicione à sacola e finalize seu pedido pelo WhatsApp."
+    : "Escolha suas peças e monte a sacola. Ela fica guardada neste aparelho."}</span></p></div>`);
+
   const contato = [];
   if (loja.whatsapp) {
     const so = String(loja.whatsapp).replace(/\D/g, "");
-    contato.push(`<li><a href="https://wa.me/${escapar(so)}">WhatsApp ${escapar(telefoneBonito(loja.whatsapp))}</a></li>`);
+    contato.push(`<p class="rodape-fone">${ICONE_WHATS.replace('class="icone-aviso" width="16" height="16"', 'class="icone-grande" width="34" height="34"')}<span>${escapar(telefoneBonito(loja.whatsapp))}</span></p>`);
+    contato.push(`<a class="botao-zap" href="https://wa.me/${escapar(so)}">Falar pelo WhatsApp</a>`);
   }
-  if (loja.endereco) contato.push(`<li>${escapar(loja.endereco)}</li>`);
-  if (loja.horarios) contato.push(`<li>${escapar(loja.horarios)}</li>`);
-  const blocos = [];
-  if (loja.descricao) {
-    blocos.push(`<div><h2>A loja</h2><p>${escapar(loja.descricao)}</p></div>`);
-  }
-  if (contato.length) blocos.push(`<div><h2>Falar com a gente</h2><ul>${contato.join("")}</ul></div>`);
-  if (loja.politica_trocas) {
-    blocos.push(`<div><h2>Trocas</h2><p>${escapar(loja.politica_trocas)}</p></div>`);
-  }
-  if (loja.pagamentos) {
-    blocos.push(`<div><h2>Formas de pagamento</h2><p>${escapar(loja.pagamentos)}</p></div>`);
-  }
+  if (loja.endereco) contato.push(`<p>${escapar(loja.endereco)}</p>`);
+  if (loja.horarios) contato.push(`<p>${escapar(loja.horarios)}</p>`);
+  if (contato.length) colunas.push(`<div class="rodape-bloco rodape-contato"><h2>Fale com a gente</h2>${contato.join("")}</div>`);
+
+  const mais = [];
+  if (loja.descricao) mais.push(`<div><h2>A loja</h2><p>${escapar(loja.descricao)}</p></div>`);
+  if (loja.politica_trocas) mais.push(`<div><h2>Trocas</h2><p>${escapar(loja.politica_trocas)}</p></div>`);
+  if (loja.pagamentos) mais.push(`<div><h2>Formas de pagamento</h2><p>${escapar(loja.pagamentos)}</p></div>`);
+
   return `<footer class="rodape">
-  ${logo ? `<div class="faixa rodape-marca"><a href="${escapar(inicio(base))}" aria-label="${escapar(loja.titulo)}"><img src="${escapar(logo)}" alt="" loading="lazy" decoding="async"></a></div>` : ""}
-  ${blocos.length ? `<div class="faixa rodape-grade">${blocos.join("")}</div>` : ""}
-  <div class="faixa creditos">${escapar(loja.titulo)} — o pedido é fechado pelo WhatsApp, sem pagamento neste site.</div>
+  <div class="faixa rodape-grade">${colunas.join("")}</div>
+  ${mais.length ? `<div class="faixa rodape-mais">${mais.join("")}</div>` : ""}
+  <div class="faixa creditos"><span>© ${new Date().getFullYear()} ${escapar(loja.titulo)}. Todos os direitos reservados.</span><span>Desenvolvido por AV Representações e Tecnologias</span></div>
 </footer>`;
 }
 
@@ -182,10 +247,12 @@ function cartao(p, base) {
     ? `<img src="${urlFoto(base, p.id, 0)}" alt="${escapar(p.nome)}" loading="lazy" decoding="async" width="400" height="500">`
     : `<span class="sem-foto">Foto em breve</span>`;
   return `<li class="cartao">
-    <a class="foto" href="${escapar(base)}/produto/${escapar(p.id)}" aria-label="${escapar(p.nome)}">${foto}${selos(p)}</a>
-    <h2><a href="${escapar(base)}/produto/${escapar(p.id)}">${escapar(p.nome)}</a></h2>
-    ${p.categoria ? `<p class="categoria">${escapar(p.categoria)}</p>` : ""}
-    ${precos(p)}
+    <a class="foto" href="${escapar(base)}/produto/${escapar(p.id)}" tabindex="-1" aria-hidden="true">${foto}${selos(p)}</a>
+    <div class="cartao-texto">
+      <h2><a href="${escapar(base)}/produto/${escapar(p.id)}">${escapar(p.nome)}</a></h2>
+      ${p.categoria ? `<p class="categoria">${escapar(p.categoria)}</p>` : ""}
+      ${precos(p)}
+    </div>
   </li>`;
 }
 
@@ -209,7 +276,10 @@ export function paginaLoja(dados) {
     : `${loja.titulo}${loja.chamada ? " — " + loja.chamada : ""}`;
   const descricao = loja.descricao || loja.chamada || `Catálogo de ${loja.titulo}.`;
   const primeiraFoto = produtos.find((p) => p.imagens && p.imagens.length);
-  const imagemSocial = primeiraFoto ? origem + urlFoto(base, primeiraFoto.id, 0) : (loja.banner || "");
+  const bannerSocial = marcaDaLoja(loja, base, "banner");
+  const imagemSocial = primeiraFoto
+    ? origem + urlFoto(base, primeiraFoto.id, 0)
+    : (bannerSocial ? (/^https:/i.test(bannerSocial) ? bannerSocial : origem + bannerSocial) : "");
 
   const listaJson = {
     "@context": "https://schema.org",
@@ -224,11 +294,6 @@ export function paginaLoja(dados) {
     }))
   };
 
-  const chips = [
-    `<button type="button" class="chip" data-categoria="" aria-pressed="${filtros.categoria ? "false" : "true"}">Tudo</button>`,
-    ...categorias.map((c) => `<button type="button" class="chip" data-categoria="${escapar(c)}" aria-pressed="${filtros.categoria === c ? "true" : "false"}">${escapar(c)}</button>`)
-  ].join("");
-
   const corpo = blocoVitrine({ produtos, total, filtros, base });
 
   const paginas = Math.max(1, Math.ceil(total / limite));
@@ -239,34 +304,45 @@ export function paginaLoja(dados) {
        </nav>`
     : "";
 
-  return cabecalhoDaLoja(loja, base, titulo, descricao, canonica, imagemSocial) +
-    topo(loja, base) +
-    `<main id="conteudo">
-      <div class="abertura">
-        <section class="faixa capa">
-          ${loja.banner ? `<div class="capa-banner"><img src="${escapar(loja.banner)}" alt="" loading="eager" decoding="async"></div>` : ""}
-          <h1>${escapar(loja.titulo)}</h1>
-          ${loja.chamada ? `<p>${escapar(loja.chamada)}</p>` : ""}
-        </section>
-        <div class="faixa filtros">
-          <label class="busca">
-            <span class="so-leitor">Buscar produto</span>
-            <input type="search" name="busca" placeholder="Buscar produto" value="${escapar(filtros.busca || "")}" data-busca autocomplete="off">
-          </label>
-          ${categorias.length ? chips : ""}
+  /* Com banner, o nome e a frase da loja vao por cima da foto, de ponta a
+     ponta da tela. Sem banner, ficam como sempre ficaram. A foto vem pelo
+     endereco proprio, nunca dentro da pagina: uma foto de 1400 px colada no
+     HTML pesaria em toda visita. */
+  /* Como no modelo, a frase da loja e o que aparece grande sobre a foto; o
+     nome ja esta no cabecalho. Quem usa leitor de tela ouve os dois. Sem
+     frase, aparece o nome. */
+  const banner = marcaDaLoja(loja, base, "banner");
+  const logoCapa = marcaDaLoja(loja, base, "logo");
+  const capa = banner
+    ? `<section class="capa-foto">
+        <div class="capa-imagem"><img src="${escapar(banner)}" alt="" loading="eager" decoding="async" fetchpriority="high"></div>
+        <div class="faixa capa-texto">
+          ${logoCapa ? `<img class="capa-logo" src="${escapar(logoCapa)}" alt="" loading="eager" decoding="async">` : ""}
+          ${loja.chamada
+            ? `<h1><span class="so-leitor">${escapar(loja.titulo)}: </span>${escapar(loja.chamada)}</h1>`
+            : `<h1>${escapar(loja.titulo)}</h1>`}
         </div>
-      </div>
+      </section>`
+    : `<section class="faixa capa">
+        <h1>${escapar(loja.titulo)}</h1>
+        ${loja.chamada ? `<p>${escapar(loja.chamada)}</p>` : ""}
+      </section>`;
+
+  return cabecalhoDaLoja(loja, base, titulo, descricao, canonica, imagemSocial) +
+    topo(loja, base, { vitrine: true, categorias, categoria: filtros.categoria || "", busca: filtros.busca || "" }) +
+    `<main id="conteudo">
+      ${capa}
       <div class="faixa" data-resultado>${corpo}</div>
       ${navPaginas}
     </main>` +
-    rodape(loja, base) +
+    rodape(loja, base, categorias) +
     carrinho(base) +
     `<script type="application/ld+json">${JSON.stringify(listaJson).replace(/</g, "\\u003c")}</script>` +
     fim({ pagina: "loja", loja: { slug: loja.slug, titulo: loja.titulo, whatsapp: loja.whatsapp }, base });
 }
 
 export function paginaProduto(dados) {
-  const { loja, produto: p, base, canonica, origem } = dados;
+  const { loja, produto: p, base, canonica, origem, categorias } = dados;
   const titulo = `${p.nome} — ${loja.titulo}`;
   const descricao = (p.descricao || `${p.nome}${p.categoria ? " · " + p.categoria : ""} no catálogo de ${loja.titulo}.`).slice(0, 300);
   const temFoto = p.imagens && p.imagens.length;
@@ -313,7 +389,7 @@ export function paginaProduto(dados) {
   };
 
   return cabecalhoDaLoja(loja, base, titulo, descricao, canonica, imagemSocial) +
-    topo(loja, base) +
+    topo(loja, base, { categorias }) +
     `<main id="conteudo" class="faixa produto">
       <p class="volta"><a href="${escapar(inicio(base))}">Voltar ao catálogo</a></p>
       ${galeria}
@@ -341,7 +417,7 @@ export function paginaProduto(dados) {
           ? `<p class="estoque">Últimas ${p.quantidade_disponivel} unidades.</p>` : ""}
       </div>
     </main>` +
-    rodape(loja, base) +
+    rodape(loja, base, categorias) +
     carrinho(base) +
     `<script type="application/ld+json">${JSON.stringify(produtoJson).replace(/</g, "\\u003c")}</script>` +
     fim({ pagina: "produto", loja: { slug: loja.slug, titulo: loja.titulo, whatsapp: loja.whatsapp }, base,
@@ -349,11 +425,11 @@ export function paginaProduto(dados) {
 }
 
 export function paginaSacola(dados) {
-  const { loja, base, canonica } = dados;
+  const { loja, base, canonica, categorias } = dados;
   const semWhatsapp = !loja.whatsapp;
   return cabecalhoDaLoja(loja, base, `Sacola — ${loja.titulo}`, `Confira os itens e finalize pelo WhatsApp.`, canonica, "") +
     `<meta name="robots" content="noindex">` +
-    topo(loja, base) +
+    topo(loja, base, { categorias }) +
     `<main id="conteudo" class="faixa sacola">
       <p class="volta"><a href="${escapar(inicio(base))}">Continuar escolhendo</a></p>
       <section>
@@ -380,7 +456,7 @@ export function paginaSacola(dados) {
           : `<p class="obs">Nada é cobrado aqui. Ao finalizar, abrimos o WhatsApp da loja com o pedido escrito, e o combinado de pagamento e entrega é feito na conversa.</p>`}
       </aside>
     </main>` +
-    rodape(loja, base) +
+    rodape(loja, base, categorias) +
     fim({ pagina: "sacola", loja: { slug: loja.slug, titulo: loja.titulo, whatsapp: loja.whatsapp }, base });
 }
 

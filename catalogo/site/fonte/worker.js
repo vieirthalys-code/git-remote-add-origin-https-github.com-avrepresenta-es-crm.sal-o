@@ -363,7 +363,7 @@ export default {
         const r = await vitrine(sql, slug, { limite: 1 });
         fecha();
         if (!r || !r.ok) return naoAchei();
-        return html(paginaSacola({ loja: r.loja, base, canonica: url.origin + base + "/sacola" }));
+        return html(paginaSacola({ loja: r.loja, categorias: r.categorias, base, canonica: url.origin + base + "/sacola" }));
       }
 
       /* ---------- mapa do site ---------- */
@@ -388,7 +388,7 @@ export default {
         if (!r || !r.ok) return naoAchei();
         if (!r.produtos || !r.produtos.length) return naoAchei("Este produto saiu do catálogo.");
         return html(paginaProduto({
-          loja: r.loja, produto: r.produtos[0], base,
+          loja: r.loja, produto: r.produtos[0], categorias: r.categorias, base,
           canonica: url.origin + base + "/produto/" + produtoId, origem: url.origin
         }), { cache: "public, max-age=60, stale-while-revalidate=300" });
       }
