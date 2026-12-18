@@ -44,7 +44,7 @@ if (new URLSearchParams(location.search).get("cores") === "1") LINHAS.push(
              exibir_disponibilidade:true, preco_promocional:"", promo_inicio:"", promo_fim:"" } } });
 const SEM_LOJA = new URLSearchParams(location.search).get("loja") === "nova";
 let LOJA = SEM_LOJA ? null : {
-  slug:"loja-de-teste", publicado:true, titulo:"Loja de Teste",
+  slug:"loja-de-teste", publicado:true, exibir_quantidade:false, titulo:"Loja de Teste",
   chamada:"Escolha e finalize pelo WhatsApp.", descricao:"Somos uma loja de bairro.",
   politica_trocas:"Troca em 7 dias.", logo:"", banner:"",
   cores:{ tinta:"#20201e", fundo:"#f6f5f2", destaque:"#2b6e93" }
@@ -88,7 +88,9 @@ window.fetch = async (url, opt) => {
       whatsapp: "5511999999999" });
   if (corpo.acao === "loja_salvar") {
     const antes = Boolean(LOJA);
-    LOJA = { slug: antes ? LOJA.slug : (corpo.slug || ""), publicado:corpo.publicado,
+    /* como o banco: quem nao manda exibir_quantidade deixa como estava */
+    const qtd = ("exibir_quantidade" in corpo) ? corpo.exibir_quantidade === true : Boolean(antes && LOJA.exibir_quantidade);
+    LOJA = { slug: antes ? LOJA.slug : (corpo.slug || ""), publicado:corpo.publicado, exibir_quantidade:qtd,
              titulo:corpo.titulo, chamada:corpo.chamada, descricao:corpo.descricao,
              politica_trocas:corpo.politica_trocas, logo:corpo.logo, banner:corpo.banner,
              cores:corpo.cores };

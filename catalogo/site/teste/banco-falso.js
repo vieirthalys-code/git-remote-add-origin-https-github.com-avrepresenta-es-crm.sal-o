@@ -8,7 +8,19 @@ import { LOJA, PRODUTOS, CATEGORIAS, PRODUTO_VARIADO, PRODUTOS_FOTO_POR_COR } fr
 function catalogo() {
   let lista = globalThis.PRODUTO_COM_VARIACOES ? PRODUTOS.concat([PRODUTO_VARIADO]) : PRODUTOS;
   if (globalThis.FOTOS_POR_COR) lista = lista.concat(PRODUTOS_FOTO_POR_COR);
+  if (globalThis.QUANTIDADE_NA_LOJA) lista = lista.map(comQuantidade);
   return lista;
+}
+
+/* Loja com "Mostrar quantas peças tem" ligado no CRM: o banco de verdade
+   manda quantas pecas tem do produto e de cada cor e tamanho. Aqui o numero
+   sai do mesmo estoque que a sacola confere. */
+function comQuantidade(p) {
+  const variacoes = (p.variacoes || []).map((v) => ({ ...v, quantidade_disponivel: v.estoque == null ? 0 : v.estoque }));
+  const total = variacoes.length
+    ? variacoes.reduce((s, v) => s + v.quantidade_disponivel, 0)
+    : (ESTOQUE[p.id] == null ? 0 : ESTOQUE[p.id]);
+  return { ...p, variacoes, quantidade_disponivel: total };
 }
 
 export function abrir() { return { fingido: true, end: async () => {} }; }

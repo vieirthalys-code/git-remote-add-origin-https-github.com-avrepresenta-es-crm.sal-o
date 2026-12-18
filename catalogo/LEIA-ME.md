@@ -147,9 +147,10 @@ comeca com um "Como rodar" dizendo quais portas subir e com quais variaveis.
 | `botoes-e-interface.mjs` | 46 | todos os botões da sacola em peça com cor e tamanho, confirmação, aviso com Desfazer, esqueleto, sacola vazia |
 | `pedido.mjs` | 46 | a mensagem do WhatsApp (uma peça por bloco, total, link das fotos) e a página com as fotos: itens, ficha, total, celular, link repetido, link errado |
 | `aviso.mjs` | 35 | o aviso no celular: mensagem cifrada que o aparelho abre, assinatura da AV, um aviso por pedido, aparelho que sumiu sai da lista, teste só pelo endereço interno |
+| `quantidade.mjs` | 46 | quantidade de cada peça: a conta e o texto, o cartão com o total, a linha da página do produto trocando com a cor e o tamanho, o campo Quantidade parando no que tem, e a loja desligada igual a antes |
 | `foto-da-cor.mjs` | 48 | foto de cada cor: tocar na cor troca a foto grande e esconde as miniaturas das outras cores, peça sem marcação fica como antes, sacola, pedido e aviso com a foto da cor escolhida, endereço `/imagem/<id>/cor/<cor>` e o atalho do CRM |
 
-São 360 ao todo. Sem rolagem na horizontal no computador nem no celular, sem
+São 406 ao todo. Sem rolagem na horizontal no computador nem no celular, sem
 erro de JavaScript, sacola sempre reconferida no servidor, pedido repetido não
 vira dois, e isolamento entre lojas testado nos dois sentidos.
 
@@ -297,8 +298,8 @@ pedido não sente: o cliente segue para o WhatsApp do mesmo jeito.
 
 ## Foto de cada cor
 
-No CRM, em **Cores e tamanhos**, cada cor tem o botão
-**+ Adicionar foto desta cor**, e com duas cores ou mais há também, embaixo de
+No CRM, em **Cores e tamanhos**, cada cor tem um quadrado azul tracejado,
+**Adicionar foto**, e com duas cores ou mais há também, embaixo de
 cada foto, o campo **Esta foto é da cor:** (passo a passo em
 `catalogo/crm/LEIA-ME.md`). No site, quando o cliente toca
 numa cor, a foto grande passa para a foto marcada com aquela cor, e as
@@ -325,6 +326,39 @@ Para desfazer: `11-fotos-da-cor-desfazer.sql` (a marcação fica guardada no
 cadastro, só para de aparecer) e voltar o worker do catálogo para a versão 28
 no painel da Cloudflare. O site antigo ignora `fotos_cor`, então dá para
 desfazer um sem o outro.
+
+## Quantidade de cada peça
+
+Ligado por loja, em **Ajustes da loja** no CRM: a caixa **Mostrar no site
+quantas peças tem de cada cor e tamanho**. A Fashion Kids saiu ligada; a AV
+Representações continua desligada.
+
+Ligada, o site mostra:
+
+- no cartão da vitrine, o total ("8 peças disponíveis"); peça esgotada não
+  mostra número, porque já tem o selo Esgotado;
+- na página do produto, uma linha logo abaixo da cor e do tamanho, que troca
+  conforme a cliente escolhe: "8 peças disponíveis", "Preto: 4 peças
+  disponíveis", "Tamanho 36: …", "Preto, tamanho 36: 4 peças disponíveis";
+- o campo **Quantidade** para no que tem da peça escolhida (só quando a cor e o
+  tamanho já foram escolhidos, ou a peça não tem cor nem tamanho).
+
+O número é o estoque menos o que está reservado em pedido aberto, a mesma conta
+que a sacola faz. Desligada, nada disso aparece e o campo Quantidade sobe livre,
+como era. A sacola continua sendo reconferida no servidor de qualquer jeito.
+
+- **Banco** (`12-quantidade-na-loja.sql`): `crm_catalogo_lojas` ganhou
+  `exibir_quantidade` (falso para todas). A vitrine manda a quantidade quando a
+  loja **ou** o próprio produto pedem. A função da tela da loja lê e grava o
+  campo; quem salva sem mandar o campo deixa como está.
+- **Site:** `pecasDisponiveis` e `textoDasPecas` em `paginas.js`, com a mesma
+  conta repetida em `navegador.js`.
+- **CRM:** a caixa nos Ajustes da loja (`crm/remendos.mjs`).
+
+Para desfazer: desmarcar a caixa já some com tudo. Para tirar de vez:
+`12-quantidade-na-loja-desfazer.sql`, o worker do catálogo de volta para a
+versão 29 e o `av-agenda-tema` de volta para a 93, no painel da Cloudflare. O
+site e o CRM antigos ignoram o campo novo, então dá para voltar um sem o outro.
 
 ## Sistema de interface
 

@@ -50,6 +50,11 @@ O botão **Minha loja no site**, no alto da página, abre tudo o que é da loja
 inteira e não de um produto:
 
 - **Mostrar a loja no site** — desmarcado, a vitrine some.
+- **Mostrar no site quantas peças tem de cada cor e tamanho** — marcado, o
+  site mostra o total no cartão e, na página do produto, quantas peças tem
+  da cor e do tamanho escolhidos, e o campo Quantidade para no que tem.
+  Desmarcado, o site só diz se tem ou se está esgotado. Começa desmarcado em
+  loja nova; a Fashion Kids saiu marcada (`catalogo/12-quantidade-na-loja.sql`).
 - **Endereço da loja** — o apelido que vira o link. Em loja que já existe ele
   é só de leitura, e a tela mostra o endereço inteiro embaixo, do jeito que
   se manda para a cliente. Em loja nova dá para escolher, com aviso de que
@@ -233,7 +238,7 @@ node montar-teste.mjs   # monta a página de teste
 python3 -m http.server 8799 --bind 127.0.0.1 &
 node verificar.mjs      # 33 conferências no navegador (a seção do cadastro)
 node edicao-rapida.mjs  # 57 conferências no navegador (os dois botões)
-node loja.mjs           # 57 conferências no navegador (a tela da loja)
+node loja.mjs           # 67 conferências no navegador (a tela da loja)
 node pedidos.mjs        # 72 conferências no navegador (Pedidos do site)
 node avisos.mjs         # 49 conferências no navegador (o quadro do aviso)
 node fotos-cor.mjs      # 78 conferências no navegador (foto de cada cor)
@@ -399,3 +404,14 @@ com seletor de quatro ids porque o tema pinta a borda de todo botão com
 `/av-cat-precos.js?v=20261213-cat5-rg4faiv`, e as três buscas vieram byte a
 byte com o arquivo testado (`f4b86e9b…`, 164.948 bytes): 33 + 57 + 57 + 72 +
 49 + 78, mais as 60 das rotas. Para desfazer, reimplantar a versão 92.
+
+Depois ela pediu "a quantidade de cada peça no site": versão 94 do
+`av-agenda-tema` (só a lista de remendos; ligações e segredo iguais), com a
+caixa **Mostrar no site quantas peças tem de cada cor e tamanho** nos Ajustes
+da loja. O banco (`catalogo/12-quantidade-na-loja.sql`) e o site
+(`av-catalogo-360` versão 30) foram antes, e a tela velha salvando sem o campo
+não desliga nada. Esperei 40 segundos: a página passou a pedir
+`/av-cat-precos.js?v=20261213-cat5-r1a10p1q`, e as três buscas vieram byte a
+byte com o arquivo testado (`ba175644…`, 165.937 bytes), ainda com o quadrado
+da foto: 33 + 57 + 67 + 72 + 49 + 78, mais as 60 das rotas. Para desfazer,
+reimplantar a versão 93.

@@ -375,6 +375,57 @@ export const NAVEGADOR = `
         op.disabled = combina.length > 0 && !temAlgum;
       });
     }
+
+    /* Quantas pecas tem. A mesma conta de paginas.js (pecasDisponiveis e
+       textoDasPecas). Quando a loja nao ligou a quantidade no CRM, o numero
+       vem vazio e nada aparece. */
+    var caixaPecas = document.querySelector("[data-estoque]");
+    function contarPecas(q) {
+      if (q == null || q === "") return null;
+      var n = Number(q);
+      return isFinite(n) ? Math.max(0, Math.floor(n)) : null;
+    }
+    function pecasDisponiveis(escolha) {
+      var lista = P.variacoes || [];
+      if (!lista.length) return contarPecas(P.quantidade_disponivel);
+      var juntas = lista.filter(function (v) {
+        return (!escolha.cor || v.cor === escolha.cor) && (!escolha.tamanho || v.tamanho === escolha.tamanho);
+      });
+      if (!juntas.length) return null;
+      var soma = 0;
+      for (var i = 0; i < juntas.length; i++) {
+        var n = contarPecas(juntas[i].quantidade_disponivel);
+        if (n == null) return null;
+        soma += n;
+      }
+      return soma;
+    }
+    function textoDasPecas(n, escolha) {
+      if (n == null) return "";
+      var quanto = n <= 0 ? "esgotado" : n === 1 ? "1 peça disponível" : n + " peças disponíveis";
+      var qual = [escolha.cor || "", escolha.tamanho ? (escolha.cor ? "tamanho " : "Tamanho ") + escolha.tamanho : ""]
+        .filter(Boolean).join(", ");
+      if (!qual) return n <= 0 ? "" : quanto;
+      return qual + ": " + quanto;
+    }
+    /* O limite do campo Quantidade so vale quando ja da para saber qual peca
+       e: produto sem cor e tamanho, ou cor e tamanho escolhidos. */
+    function limiteDaQuantidade() {
+      var lista = P.variacoes || [];
+      var faltaCor = lista.some(function (v) { return v.cor; }) && !escolhido.cor;
+      var faltaTam = lista.some(function (v) { return v.tamanho; }) && !escolhido.tamanho;
+      if (faltaCor || faltaTam) return null;
+      var n = pecasDisponiveis(escolhido);
+      return n != null && n > 0 ? n : null;
+    }
+    function pintarPecas() {
+      if (caixaPecas) {
+        var texto = textoDasPecas(pecasDisponiveis(escolhido), escolhido);
+        caixaPecas.textContent = texto;
+        caixaPecas.hidden = !texto;
+      }
+      ajustarQtd();
+    }
     Array.prototype.forEach.call(document.querySelectorAll("[data-grupo]"), function (grupo) {
       var qual = grupo.getAttribute("data-grupo");
       Array.prototype.forEach.call(grupo.querySelectorAll(".opcao"), function (op) {
@@ -385,6 +436,7 @@ export const NAVEGADOR = `
             o.setAttribute("aria-pressed", o.getAttribute("data-valor") === escolhido[qual] ? "true" : "false");
           });
           ajustarDisponiveis();
+          pintarPecas();
           if (qual === "cor") fotosDaCorEscolhida();
           recado("");
         });
@@ -395,22 +447,26 @@ export const NAVEGADOR = `
     var campoQtd = document.querySelector("[data-quantidade]");
     var bMenos = document.querySelector("[data-menos]");
     var bMais = document.querySelector("[data-mais]");
-    /* no 1 o "menos" fica apagado: menos que uma peca nao existe */
-    function ajustarMenos() {
-      if (bMenos && campoQtd) bMenos.disabled = (parseInt(campoQtd.value, 10) || 1) <= 1;
+    /* no 1 o "menos" fica apagado: menos que uma peca nao existe. Quando a
+       loja mostra a quantidade, o "mais" para no que tem da peca escolhida. */
+    function ajustarQtd() {
+      if (!campoQtd) return;
+      var limite = limiteDaQuantidade();
+      var n = Math.max(1, parseInt(campoQtd.value, 10) || 1);
+      if (limite != null && n > limite) n = limite;
+      if (String(n) !== campoQtd.value) campoQtd.value = String(n);
+      if (limite != null) campoQtd.max = String(limite); else campoQtd.removeAttribute("max");
+      if (bMenos) bMenos.disabled = n <= 1;
+      if (bMais) bMais.disabled = limite != null && n >= limite;
     }
     function mexerQtd(passo) {
-      var n = Math.max(1, (parseInt(campoQtd.value, 10) || 1) + passo);
-      campoQtd.value = String(n);
-      ajustarMenos();
+      campoQtd.value = String(Math.max(1, (parseInt(campoQtd.value, 10) || 1) + passo));
+      ajustarQtd();
     }
     if (bMenos) bMenos.addEventListener("click", function () { mexerQtd(-1); });
     if (bMais) bMais.addEventListener("click", function () { mexerQtd(1); });
-    if (campoQtd) campoQtd.addEventListener("change", function () {
-      campoQtd.value = String(Math.max(1, parseInt(campoQtd.value, 10) || 1));
-      ajustarMenos();
-    });
-    ajustarMenos();
+    if (campoQtd) campoQtd.addEventListener("change", ajustarQtd);
+    pintarPecas();
 
     var bGuardar = document.querySelector("[data-guardar]");
     if (bGuardar) bGuardar.addEventListener("click", function () {

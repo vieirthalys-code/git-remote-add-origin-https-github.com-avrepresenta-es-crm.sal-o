@@ -209,6 +209,8 @@ button,input,select,textarea{font:inherit;color:inherit}
 .cartao .categoria{margin:0;color:var(--apagado);font-size:.85rem}
 .cartao .precos{margin-top:auto;padding-top:.6rem}
 .cartao .preco{font-size:1.05rem}
+.cartao .precos:has(+ .cartao-pecas){margin-bottom:.3rem}
+.cartao .cartao-pecas{margin:0;color:var(--apagado);font-size:.8rem}
 @media (max-width:40rem){
   .grade{grid-template-columns:repeat(auto-fill,minmax(min(100%,10rem),1fr));gap:.8rem .7rem}
   .cartao-texto{padding:.65rem .7rem .8rem}
@@ -275,7 +277,8 @@ button,input,select,textarea{font:inherit;color:inherit}
 .botao.vazado:hover{background:var(--superficie);border-color:var(--tinta)}
 .recado{margin-top:.9rem;padding:.7rem .9rem;background:var(--aviso);color:var(--aviso-tinta);border-radius:var(--raio);font-size:.92rem}
 .recado[hidden]{display:none}
-.estoque{margin-top:.8rem;color:var(--apagado);font-size:.9rem}
+.estoque{margin:-.3rem 0 1.2rem;color:var(--tinta);font-size:.95rem;font-weight:500}
+.estoque[hidden]{display:none}
 
 /* ---------- sacola ---------- */
 .sacola{padding-block:var(--entre-blocos);display:grid;gap:var(--entre-blocos);grid-template-columns:1fr}

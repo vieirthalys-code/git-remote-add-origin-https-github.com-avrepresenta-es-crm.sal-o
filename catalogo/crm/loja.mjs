@@ -54,6 +54,10 @@ vale("a frase de abertura veio", (await campo("chamada").inputValue()) === "Esco
 vale("o texto sobre a loja veio", (await campo("descricao").inputValue()) === "Somos uma loja de bairro.");
 vale("o texto de trocas veio", (await campo("politica_trocas").inputValue()) === "Troca em 7 dias.");
 vale("'mostrar no site' veio marcado", await campo("publicado").isChecked());
+vale("'mostrar quantas peças' veio desmarcado, como está na loja", !(await campo("exibir_quantidade").isChecked()));
+const textoQtd = await pag.locator("label:has(#av-loja-exibir_quantidade)").innerText();
+vale("a caixa diz o que faz", /quantas peças tem de cada cor e tamanho/.test(textoQtd), textoQtd);
+vale("e mostra um exemplo do que a cliente vê", /tamanho 34: 4 peças disponíveis/.test(await pag.locator("#av-loja-corpo").innerText()));
 vale("as três cores vieram", (await campo("tinta").inputValue()) === "#20201e"
   && (await campo("fundo").inputValue()) === "#f6f5f2"
   && (await campo("destaque").inputValue()) === "#2b6e93");
@@ -117,6 +121,7 @@ vale("foto sem transparencia continua JPEG, que e mais leve",
   /^url\("data:image\/jpeg;base64,/.test(voltouJpeg), voltouJpeg.slice(0, 40));
 
 console.log("\n== salvar ==");
+await campo("exibir_quantidade").check();
 await pag.evaluate(() => { window.__envios.length = 0; });
 await pag.locator("#av-loja-salvar").click();
 await pag.waitForTimeout(700);
@@ -128,6 +133,7 @@ if (env) {
   vale("leva o texto sobre a loja", env.descricao === "Somos uma loja de bairro.", env.descricao);
   vale("leva o texto de trocas", env.politica_trocas === "Troca em 7 dias.", env.politica_trocas);
   vale("leva 'mostrar no site'", env.publicado === true, env.publicado);
+  vale("leva 'mostrar quantas peças' ligado", env.exibir_quantidade === true, env.exibir_quantidade);
   vale("leva a cor de fundo mudada", env.cores && env.cores.fundo === "#ffe9d6", env.cores);
   vale("leva a logo como imagem embutida", /^data:image\/jpeg;base64,/.test(env.logo || ""), (env.logo || "").slice(0, 30));
   vale("em loja que já existe, NÃO manda endereço", !("slug" in env), Object.keys(env));
@@ -141,6 +147,19 @@ await pag.locator("#av-loja-abrir").click();
 await pag.waitForTimeout(500);
 vale("o nome novo ficou", (await campo("titulo").inputValue()) === "Loja Nova de Teste");
 vale("a cor nova ficou", (await campo("fundo").inputValue()) === "#ffe9d6");
+vale("'mostrar quantas peças' ficou marcado", await campo("exibir_quantidade").isChecked());
+
+console.log("\n== desligar a quantidade ==");
+await campo("exibir_quantidade").uncheck();
+await pag.evaluate(() => { window.__envios.length = 0; });
+await pag.locator("#av-loja-salvar").click();
+await pag.waitForTimeout(700);
+const envQtd = await ultimo("loja_salvar");
+vale("desmarcada, manda desligado", Boolean(envQtd) && envQtd.exibir_quantidade === false, envQtd && envQtd.exibir_quantidade);
+vale("e não mexe em 'mostrar no site'", Boolean(envQtd) && envQtd.publicado === true, envQtd && envQtd.publicado);
+await pag.locator("#av-loja-abrir").click();
+await pag.waitForTimeout(500);
+vale("ao reabrir, continua desmarcada", !(await campo("exibir_quantidade").isChecked()));
 
 console.log("\n== recusa salvar sem nome ==");
 await campo("titulo").fill("   ");
@@ -181,6 +200,7 @@ vale("agora o pedido sai", Boolean(env2));
 if (env2) {
   vale("com o endereço escolhido", env2.slug === "loja-novinha", env2.slug);
   vale("e com 'mostrar no site' ligado", env2.publicado === true, env2.publicado);
+  vale("loja nova começa sem mostrar quantidade", env2.exibir_quantidade === false, env2.exibir_quantidade);
 }
 vale("sem erro de JavaScript nessa tela", erros2.length === 0, erros2);
 
@@ -194,6 +214,7 @@ await pag3.waitForSelector("#product-list .product-card", { timeout: 8000 });
 await pag3.locator("#av-loja-abrir").click();
 await pag3.waitForTimeout(500);
 vale("os campos ficam travados", await pag3.locator("#av-loja-titulo").isDisabled());
+vale("a caixa da quantidade também", await pag3.locator("#av-loja-exibir_quantidade").isDisabled());
 vale("o botão Salvar fica travado", await pag3.locator("#av-loja-salvar").isDisabled());
 vale("e a tela diz por quê", /Somente o administrador/.test(await pag3.locator("#av-loja-corpo").innerText()));
 vale("sem erro de JavaScript nessa tela", erros3.length === 0, erros3);

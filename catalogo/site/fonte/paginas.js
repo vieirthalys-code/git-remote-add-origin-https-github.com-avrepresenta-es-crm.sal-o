@@ -62,6 +62,43 @@ export function urlFotoDaCor(base, produtoId, cor) {
   return c ? `${base}/imagem/${produtoId}/cor/${encodeURIComponent(c)}` : urlFoto(base, produtoId, 0);
 }
 
+/* Quantas peças tem. O banco só manda o número quando a loja ligou "Mostrar
+   quantas peças tem" no CRM (ou o próprio produto pediu); fora disso vem null
+   e o site não mostra nada. Com cor e tamanho, soma as variações que combinam
+   com o que o cliente já escolheu. A mesma conta existe no navegador
+   (navegador.js), e as duas precisam dar o mesmo resultado. */
+function contarPecas(q) {
+  if (q == null || q === "") return null;
+  const n = Number(q);
+  return Number.isFinite(n) ? Math.max(0, Math.floor(n)) : null;
+}
+
+export function pecasDisponiveis(p, escolha) {
+  const variacoes = (p && p.variacoes) || [];
+  if (!variacoes.length) return contarPecas(p && p.quantidade_disponivel);
+  const cor = (escolha && escolha.cor) || "";
+  const tamanho = (escolha && escolha.tamanho) || "";
+  const juntas = variacoes.filter((v) => (!cor || v.cor === cor) && (!tamanho || v.tamanho === tamanho));
+  if (!juntas.length) return null;
+  let soma = 0;
+  for (const v of juntas) {
+    const n = contarPecas(v.quantidade_disponivel);
+    if (n == null) return null;
+    soma += n;
+  }
+  return soma;
+}
+
+export function textoDasPecas(n, escolha) {
+  if (n == null) return "";
+  const cor = (escolha && escolha.cor) || "";
+  const tamanho = (escolha && escolha.tamanho) || "";
+  const quanto = n <= 0 ? "esgotado" : n === 1 ? "1 peça disponível" : `${n} peças disponíveis`;
+  const qual = [cor, tamanho ? (cor ? "tamanho " : "Tamanho ") + tamanho : ""].filter(Boolean).join(", ");
+  if (!qual) return n <= 0 ? "" : quanto;
+  return `${qual}: ${quanto}`;
+}
+
 function cabecalhoDaLoja(loja, base, titulo, descricao, canonica, imagemSocial, foraDaBusca) {
   const corDestaque = (loja && loja.cores && loja.cores.destaque) || "#2b6e93";
   const corFundo = (loja && loja.cores && loja.cores.fundo) || "#f6f5f2";
@@ -301,12 +338,14 @@ function cartao(p, base) {
   const foto = (p.imagens && p.imagens.length)
     ? `<img src="${urlFoto(base, p.id, 0)}" alt="${escapar(p.nome)}" loading="lazy" decoding="async" width="400" height="500">`
     : `<span class="sem-foto">Foto em breve</span>`;
+  const pecas = pecasDisponiveis(p);
   return `<li class="cartao">
     <a class="foto" href="${escapar(base)}/produto/${escapar(p.id)}" tabindex="-1" aria-hidden="true">${foto}${selos(p)}</a>
     <div class="cartao-texto">
       <h2><a href="${escapar(base)}/produto/${escapar(p.id)}">${escapar(p.nome)}</a></h2>
       ${p.categoria ? `<p class="categoria">${escapar(p.categoria)}</p>` : ""}
       ${precos(p)}
+      ${pecas != null && pecas > 0 ? `<p class="cartao-pecas">${escapar(textoDasPecas(pecas))}</p>` : ""}
     </div>
   </li>`;
 }
@@ -424,6 +463,8 @@ export function paginaProduto(dados) {
 
   const cores = [...new Set((p.variacoes || []).map((v) => v.cor).filter(Boolean))];
   const tamanhos = [...new Set((p.variacoes || []).map((v) => v.tamanho).filter(Boolean))];
+  const pecas = pecasDisponiveis(p);
+  const textoPecas = textoDasPecas(pecas, {});
 
   const tintas = [];
   const blocoCores = cores.length
@@ -470,6 +511,7 @@ export function paginaProduto(dados) {
         ${p.descricao ? `<p class="descricao">${escapar(p.descricao)}</p>` : ""}
         ${blocoCores}
         ${blocoTamanhos}
+        ${pecas != null ? `<p class="estoque" data-estoque aria-live="polite"${textoPecas ? "" : " hidden"}>${escapar(textoPecas)}</p>` : ""}
         <fieldset class="escolha"><legend>Quantidade</legend>
           <div class="quantidade">
             <button type="button" data-menos aria-label="Diminuir a quantidade">−</button>
@@ -482,8 +524,6 @@ export function paginaProduto(dados) {
           <a class="botao vazado" href="${escapar(base)}/sacola">Ver a sacola</a>
         </div>
         <p class="recado" data-recado hidden></p>
-        ${p.quantidade_disponivel != null && p.quantidade_disponivel > 0 && p.quantidade_disponivel <= 5
-          ? `<p class="estoque">Últimas ${p.quantidade_disponivel} unidades.</p>` : ""}
       </div>
     </main>` +
     rodape(loja, base, menu) +
@@ -491,6 +531,7 @@ export function paginaProduto(dados) {
     `<script type="application/ld+json">${JSON.stringify(produtoJson).replace(/</g, "\\u003c")}</script>` +
     fim({ pagina: "produto", loja: { slug: loja.slug, titulo: loja.titulo, whatsapp: loja.whatsapp }, base,
       produto: { id: p.id, nome: p.nome, variacoes: p.variacoes || [],
+        quantidade_disponivel: p.quantidade_disponivel == null ? null : p.quantidade_disponivel,
         fotos: (p.imagens || []).length,
         fotos_cor: (p.imagens || []).map((_, i) => chaveDaCor((p.fotos_cor || [])[i])) } });
 }

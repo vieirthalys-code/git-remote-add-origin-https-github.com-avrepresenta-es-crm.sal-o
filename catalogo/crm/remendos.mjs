@@ -641,6 +641,20 @@ const AJUDANTES = `
         end.className = "av-dica";
         end.id = "av-loja-endereco-recado";
         topo.appendChild(liga);
+        const ligaQtd = document.createElement("label");
+        ligaQtd.className = "av-linha";
+        const cbQtd = document.createElement("input");
+        cbQtd.type = "checkbox";
+        cbQtd.id = "av-loja-exibir_quantidade";
+        const cbQtdTexto = document.createElement("span");
+        cbQtdTexto.textContent = "Mostrar no site quantas peças tem de cada cor e tamanho";
+        ligaQtd.appendChild(cbQtd);
+        ligaQtd.appendChild(cbQtdTexto);
+        const dicaQtd = document.createElement("p");
+        dicaQtd.className = "av-dica";
+        dicaQtd.textContent = "A cliente vê, por exemplo, “Vermelho, tamanho 34: 4 peças disponíveis”, e não consegue pôr na sacola mais do que tem.";
+        topo.appendChild(ligaQtd);
+        topo.appendChild(dicaQtd);
         topo.appendChild(avLojaCampo("endereco", "Endereço da loja", "", false));
         topo.appendChild(end);
         topo.appendChild(avLojaCampo("titulo", "Nome da loja", "É o que aparece no topo do site.", false));
@@ -718,6 +732,8 @@ const AJUDANTES = `
 
         const cb = document.getElementById("av-loja-publicado");
         if (cb) cb.checked = loja.publicado === true;
+        const cbQtd = document.getElementById("av-loja-exibir_quantidade");
+        if (cbQtd) cbQtd.checked = loja.exibir_quantidade === true;
         avLojaPor("endereco", loja.slug || "");
         avLojaPor("titulo", loja.titulo || "");
         avLojaPor("chamada", loja.chamada || "");
@@ -809,6 +825,7 @@ const AJUDANTES = `
             logo: avLojaLogo,
             banner: avLojaBanner,
             publicado: marcado("publicado"),
+            exibir_quantidade: marcado("exibir_quantidade"),
             cores: { tinta: ler("tinta"), fundo: ler("fundo"), destaque: ler("destaque") }
         };
         if (novo) corpo.slug = endereco;
