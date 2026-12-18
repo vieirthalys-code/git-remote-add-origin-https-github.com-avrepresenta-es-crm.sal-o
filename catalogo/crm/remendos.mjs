@@ -1420,7 +1420,12 @@ const AJUDANTES = `
             ".av-cor-foto-campo select:focus-visible{outline:2px solid #2b6e93;outline-offset:1px}" +
             /* o tema do CRM poe 42px de folga para a setinha; aqui cabe menos, para "Todas as cores" caber inteiro */
             "html body #photo-preview-grid:not(#av-cor-1):not(#av-cor-2) .av-cor-foto-campo select{padding-left:10px!important;padding-right:30px!important;background-position:right 8px center!important}" +
-            ".av-cor-foto-dica{grid-column:1/-1;margin:2px 0 0;font-size:12.5px;line-height:1.45;color:#5b5a55}";
+            ".av-cor-foto-dica{grid-column:1/-1;margin:2px 0 0;font-size:12.5px;line-height:1.45;color:#5b5a55}" +
+            /* dentro de cada cor em "Cores e tamanhos": a foto daquela cor */
+            ".av-cor-linha-foto{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;min-width:0;margin:0;padding-top:9px;border-top:1px dashed #dfe5ea}" +
+            ".av-cor-linha-mini{flex:0 0 auto;width:52px;height:52px;object-fit:cover;border-radius:8px;border:1px solid #d6d4cc;background:#f4f3ef}" +
+            ".av-cor-linha-texto{flex:1 1 auto;min-width:0;font-size:13px;font-weight:600;color:#4a4943}" +
+            ".av-cor-linha-nota{font-size:12.5px;line-height:1.4;color:#6b6a63}";
         document.head.appendChild(s);
     }
     function avCorFotosPintar() {
@@ -1459,12 +1464,11 @@ const AJUDANTES = `
                 escapeHTML(c) + "</option>").join("");
             sel.classList.toggle("av-marcada", Boolean(sel.value));
         });
-        /* Com duas cores ou mais, explica o campo. Com uma so, diz o que falta,
-           para ninguem achar que a funcao nao esta la. Produto sem cor
-           nenhuma (um batom) e servico ficam sem recado. */
-        const texto = !itens.length || !cores.length ? "" : mostrar
+        /* Com duas cores ou mais, explica o campo. Com uma cor so, o botao
+           de foto fica dentro da cor, em "Cores e tamanhos". */
+        const texto = itens.length && mostrar
             ? 'No site, quando o cliente toca numa cor, aparece a foto marcada com ela. Foto em "Todas as cores" serve para qualquer cor.'
-            : 'Para mostrar uma foto para cada cor no site, cadastre pelo menos duas cores diferentes em "Cores e tamanhos" (por exemplo, Azul e Preto). Aí aparece, embaixo de cada foto, "Esta foto é da cor:".';
+            : "";
         let dica = grade.querySelector(".av-cor-foto-dica");
         if (texto) {
             if (!dica) {
@@ -1476,6 +1480,148 @@ const AJUDANTES = `
         } else if (dica) {
             dica.remove();
         }
+        avCorLinhasPintar();
+    }
+    /* Em "Cores e tamanhos", dentro de cada cor, o botao para por a foto
+       dela. A foto entra junto das outras ja marcada com a cor. Se a cor ja
+       tem foto, aparece a miniatura com Trocar e Remover. Linha repetida da
+       mesma cor (Azul 33, Azul 34) usa a foto da primeira. */
+    let avCorNomes = [];
+    function avCorNomesGuardar() {
+        avCorNomes = draftVariants.map((v) => String((v && v.cor) || "").trim().slice(0, 50));
+    }
+    function avCorFotoDaCor(chave) {
+        if (!chave) return -1;
+        for (let i = 0; i < draftImages.length; i++) {
+            if (avCorChave(avCorFotos[avMarcaFoto(draftImages[i])]) === chave) return i;
+        }
+        return -1;
+    }
+    function avCorLinhasPintar() {
+        const lista = elements.variantList;
+        if (!lista) return;
+        avCorFotosEstilo();
+        avCorFotosLigar();
+        const vistas = new Set();
+        lista.querySelectorAll(".variant-row[data-variant-index]").forEach((linha) => {
+            const idx = Number(linha.getAttribute("data-variant-index"));
+            const v = draftVariants[idx];
+            if (!v) return;
+            const nome = String(v.cor || "").trim().slice(0, 50);
+            const chave = avCorChave(nome);
+            const nomeH = escapeHTML(nome);
+            let estado, html;
+            if (!chave) {
+                estado = "sem-nome";
+                html = '<span class="av-cor-linha-nota">Escreva o nome da cor para pôr a foto dela.</span>';
+            } else if (vistas.has(chave)) {
+                estado = "repete:" + nome;
+                html = '<span class="av-cor-linha-nota">Usa a mesma foto da primeira linha ' + nomeH + '.</span>';
+            } else {
+                vistas.add(chave);
+                const p = avCorFotoDaCor(chave);
+                const arquivo = '<input type="file" accept="image/jpeg,image/png,image/webp" hidden data-av-cor-arquivo="' + idx + '">';
+                if (p < 0) {
+                    estado = "sem-foto:" + idx + ":" + nome;
+                    html = '<button type="button" class="secondary av-cor-linha-botao" data-av-cor-escolher="' + idx + '" aria-label="Adicionar foto da cor ' + nomeH + '">+ Adicionar foto desta cor</button>' + arquivo;
+                } else {
+                    estado = "foto:" + idx + ":" + nome + ":" + avMarcaFoto(draftImages[p]);
+                    html = '<img class="av-cor-linha-mini" src="' + escapeHTML(draftImages[p]) + '" alt="Foto da cor ' + nomeH + '" decoding="async">' +
+                        '<span class="av-cor-linha-texto">Foto desta cor</span>' +
+                        '<button type="button" class="secondary av-cor-linha-botao" data-av-cor-escolher="' + idx + '" aria-label="Trocar a foto da cor ' + nomeH + '">Trocar foto</button>' +
+                        '<button type="button" class="secondary av-cor-linha-botao" data-av-cor-remover="' + idx + '" aria-label="Remover a foto da cor ' + nomeH + '">Remover foto</button>' + arquivo;
+                }
+            }
+            let caixa = linha.querySelector(".av-cor-linha-foto");
+            if (!caixa) {
+                caixa = document.createElement("div");
+                caixa.className = "av-cor-linha-foto";
+                linha.appendChild(caixa);
+            }
+            /* so redesenha o que mudou, para a miniatura nao piscar a cada letra */
+            if (caixa.getAttribute("data-av-estado") !== estado) {
+                caixa.setAttribute("data-av-estado", estado);
+                caixa.innerHTML = html;
+            }
+        });
+    }
+    async function avCorFotoArquivo(entrada) {
+        const idx = Number(entrada.getAttribute("data-av-cor-arquivo"));
+        const arquivo = entrada.files && entrada.files[0];
+        const v = draftVariants[idx];
+        if (!arquivo || !v) return;
+        const nome = String(v.cor || "").trim().slice(0, 50);
+        const chave = avCorChave(nome);
+        if (!chave) return;
+        if (!["image/jpeg", "image/png", "image/webp"].includes(arquivo.type)) {
+            showToast("Escolha somente imagens JPG, PNG ou WEBP.");
+            entrada.value = "";
+            return;
+        }
+        if (avCorFotoDaCor(chave) < 0 && draftImages.length >= MAX_IMAGES) {
+            showToast("Já tem " + MAX_IMAGES + " fotos, que é o limite. Remova uma em Fotos do item para pôr a desta cor.");
+            entrada.value = "";
+            return;
+        }
+        try {
+            elements.saveProduct.disabled = true;
+            elements.saveProduct.textContent = "Processando fotos...";
+            const foto = await resizeImage(arquivo);
+            /* a cor pode ter mudado enquanto a foto era preparada */
+            const agora = avCorFotoDaCor(chave);
+            const igual = draftImages.indexOf(foto);
+            if (agora >= 0) {
+                delete avCorFotos[avMarcaFoto(draftImages[agora])];
+                if (igual >= 0 && igual !== agora) draftImages.splice(agora, 1);
+                else draftImages[agora] = foto;
+            } else if (igual < 0) {
+                if (draftImages.length >= MAX_IMAGES) {
+                    showToast("Já tem " + MAX_IMAGES + " fotos, que é o limite. Remova uma em Fotos do item para pôr a desta cor.");
+                    return;
+                }
+                draftImages.push(foto);
+            }
+            avCorFotos[avMarcaFoto(foto)] = nome;
+            renderPhotoPreviewGrid();
+        } catch (erro) {
+            console.error(erro);
+            showToast("Não foi possível processar a foto.");
+        } finally {
+            elements.saveProduct.disabled = false;
+            elements.saveProduct.textContent = "Salvar";
+            entrada.value = "";
+        }
+    }
+    function avCorFotoRemover(idx) {
+        const v = draftVariants[idx];
+        if (!v) return;
+        const p = avCorFotoDaCor(avCorChave(v.cor));
+        if (p < 0) return;
+        delete avCorFotos[avMarcaFoto(draftImages[p])];
+        draftImages.splice(p, 1);
+        renderPhotoPreviewGrid();
+    }
+    /* Trocar o nome da cor leva a foto junto (Preto vira Preta, a foto
+       continua dela; com duas linhas Preto, vai quando a ultima muda). Nao
+       leva quando o nome novo e de outra cor que ja tem foto propria (nao
+       mistura as duas); com o campo vazio, espera o nome novo. */
+    function avCorRenomear(idx, valor) {
+        if (!(idx >= 0)) return;
+        const novoNome = String(valor || "").trim().slice(0, 50);
+        const novo = avCorChave(novoNome);
+        const velho = avCorChave(avCorNomes[idx]);
+        if (!novo || novo === velho) {
+            if (novo) avCorNomes[idx] = novoNome;
+            return;
+        }
+        const outra = (k) => draftVariants.some((x, j) => j !== idx && avCorChave(x && x.cor) === k);
+        if (outra(novo) && avCorFotoDaCor(novo) >= 0) return;
+        if (velho && !outra(velho)) {
+            Object.keys(avCorFotos).forEach((k) => {
+                if (avCorChave(avCorFotos[k]) === velho) avCorFotos[k] = novoNome;
+            });
+        }
+        avCorNomes[idx] = novoNome;
     }
     function avCorFotosLigar() {
         if (avCorFotosLigado) return;
@@ -1494,10 +1640,28 @@ const AJUDANTES = `
         });
         if (elements.variantList) {
             elements.variantList.addEventListener("input", (e) => {
-                if (e.target && e.target.dataset && e.target.dataset.variantField === "cor") repintar();
+                const alvo = e.target;
+                if (!alvo || !alvo.dataset || alvo.dataset.variantField !== "cor") return;
+                const linha = alvo.closest("[data-variant-index]");
+                try { avCorRenomear(linha ? Number(linha.getAttribute("data-variant-index")) : -1, alvo.value); } catch (x) {}
+                repintar();
             });
             elements.variantList.addEventListener("click", (e) => {
-                if (e.target && e.target.closest && e.target.closest("[data-remove-variant]")) repintar();
+                const alvo = e.target && e.target.closest ? e.target : null;
+                if (!alvo) return;
+                if (alvo.closest("[data-remove-variant]")) { repintar(); return; }
+                const escolher = alvo.closest("[data-av-cor-escolher]");
+                if (escolher) {
+                    const entrada = escolher.parentNode.querySelector("[data-av-cor-arquivo]");
+                    if (entrada) entrada.click();
+                    return;
+                }
+                const remover = alvo.closest("[data-av-cor-remover]");
+                if (remover) avCorFotoRemover(Number(remover.getAttribute("data-av-cor-remover")));
+            });
+            elements.variantList.addEventListener("change", (e) => {
+                const entrada = e.target && e.target.closest ? e.target.closest("[data-av-cor-arquivo]") : null;
+                if (entrada) avCorFotoArquivo(entrada);
             });
         }
         if (elements.type) elements.type.addEventListener("change", repintar);
@@ -1551,4 +1715,12 @@ export const REMENDOS = [
   /* 9. depois de desenhar as fotos, o "Esta foto é da cor:" embaixo de cada uma */
   ['                    aria-label="Remover foto ${index + 1}"\n                >×</button>\n            </div>\n        `).join("");\n    }',
    '                    aria-label="Remover foto ${index + 1}"\n                >×</button>\n            </div>\n        `).join("");\n        try { avCorFotosPintar(); } catch (e) {}\n    }'],
+
+  /* 10. depois de desenhar as cores, o botao de foto dentro de cada uma */
+  ["        syncStockFromVariants();\n    }\n\n    function syncStockFromVariants() {",
+   "        try { avCorNomesGuardar(); avCorLinhasPintar(); } catch (e) {}\n        syncStockFromVariants();\n    }\n\n    function syncStockFromVariants() {"],
+
+  /* 11. sem foto nenhuma a grade sai antes do 9; a cor tambem precisa saber */
+  ["            elements.photoPreviewGrid.innerHTML = `<div class=\"photo-empty\">Sem fotos</div>`;\n            return;",
+   "            elements.photoPreviewGrid.innerHTML = `<div class=\"photo-empty\">Sem fotos</div>`;\n            try { avCorLinhasPintar(); } catch (e) {}\n            return;"],
 ];

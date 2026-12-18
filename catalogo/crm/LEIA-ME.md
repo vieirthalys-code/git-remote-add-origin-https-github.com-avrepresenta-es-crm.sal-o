@@ -169,19 +169,25 @@ Para o site mostrar a foto preta quando o cliente toca em Preto e a azul
 quando toca em Azul:
 
 1. CRM, Produtos e serviços, **Editar** o produto.
-2. Pôr as fotos (até 4) e conferir que as cores estão em **Variações**.
-3. Embaixo de cada foto, em **Esta foto é da cor:**, escolher a cor dela.
-   Foto que serve para qualquer cor fica em **Todas as cores** (é o padrão).
-4. **Salvar.**
+2. Em **Cores e tamanhos**, dentro de cada cor, tocar em
+   **+ Adicionar foto desta cor** e escolher a foto.
+3. **Salvar.**
 
-O campo só aparece em produto com duas cores diferentes ou mais (em serviço,
-nunca). Com uma cor só (por exemplo, duas linhas "Azul" de tamanhos
-diferentes), no lugar do campo aparece o recado do que falta: cadastrar pelo
-menos duas cores diferentes. Produto sem cor nenhuma, como um batom, fica sem
-recado.
-Apagar uma foto leva a marcação junto, e se uma cor sair das variações, a
-foto marcada com ela volta a valer para todas. A promoção rápida e a
-importação guardam a marcação que já estava.
+A foto entra junto das outras do produto (o limite continua 4), já marcada
+com a cor. Depois disso, a cor mostra a miniatura com **Trocar foto** e
+**Remover foto**. Linha repetida da mesma cor (Azul 33 e Azul 34) usa a foto
+da primeira; linha sem nome de cor pede o nome antes. Funciona com uma cor só.
+
+O botão grande de **Fotos do item** continua para foto que vale para qualquer
+cor e para produto sem cor (um batom). Com duas cores ou mais, aparece também,
+embaixo de cada foto, **Esta foto é da cor:**, para marcar uma foto que já
+está lá; **Todas as cores** é o padrão. Em serviço, nada disso aparece.
+
+Apagar uma foto leva a marcação junto. Trocar o nome da cor leva a foto junto
+(Preto vira Preta; com duas linhas Preto, vai quando a última muda), menos
+quando o nome novo é de outra cor que já tem foto própria. Se a cor sair das
+variações, a foto marcada com ela volta a valer para todas. A promoção rápida
+e a importação guardam a marcação que já estava.
 
 Em **Pedidos do site**, a foto de cada peça é a da cor pedida.
 
@@ -191,7 +197,9 @@ o `catalogo` inteiro como veio, então todo caminho que salva leva
 `fotos_cor`. Remendos: as funções `avCorFotos*` ficam em `AJUDANTES` (que o
 remendo 1 põe antes de `openModal`), o remendo 2 lê a marcação ao abrir, o 3
 grava ao salvar, o 4 mantém na importação e o 9 desenha os campos depois das
-fotos.
+fotos. O botão dentro de cada cor é `avCorLinhasPintar`, chamado pelo
+remendo 10 (fim de `renderVariants`), pelo 9 e pelo 11 (grade sem foto
+nenhuma).
 
 ## Como o arquivo é alterado
 
@@ -227,7 +235,7 @@ node edicao-rapida.mjs  # 57 conferências no navegador (os dois botões)
 node loja.mjs           # 57 conferências no navegador (a tela da loja)
 node pedidos.mjs        # 72 conferências no navegador (Pedidos do site)
 node avisos.mjs         # 49 conferências no navegador (o quadro do aviso)
-node fotos-cor.mjs      # 42 conferências no navegador (foto de cada cor)
+node fotos-cor.mjs      # 71 conferências no navegador (foto de cada cor)
 node aplicativo/montar.mjs       # monta o bloco do av-agenda-tema
 node aplicativo/teste-rotas.mjs  # 60 conferências das rotas do aviso
 node gerar.mjs          # escreve novo-trecho.txt e mostra a impressão digital
@@ -368,3 +376,15 @@ de remendos trocada). A página de produtos passou a buscar
 `/av-cat-precos.js?v=20261213-cat5-r1f3248g`, byte a byte o arquivo testado
 (`e27cb8a8…`): 33 + 57 + 57 + 72 + 49 + 42, mais as 60 das rotas. Para
 desfazer só o recado, reimplantar a versão 90.
+
+No mesmo dia, a dona da loja pediu o botão dentro da cor, em vez do recado:
+versão 92 do `av-agenda-tema` (só a lista de remendos trocada; o resto
+conferido igual antes do envio, ligações e segredo iguais depois). A página de
+produtos passou a buscar `/av-cat-precos.js?v=20261213-cat5-r1s260i8`, byte a
+byte o arquivo testado (`b448c833…`, 162.319 bytes): 33 + 57 + 57 + 72 + 49
++ 71, mais as 60 das rotas. Logo depois do envio, uma busca ainda trouxe o
+arquivo velho no endereço novo (alguns segundos até chegar a todos os
+servidores); 30 segundos depois, três buscas seguidas vieram com o novo. Esse
+arquivo não fica guardado na Cloudflare (sem `cf-cache-status`), só no
+navegador de quem abriu. A tela não foi aberta logada no CRM de verdade. Para
+desfazer, reimplantar a versão 91.

@@ -1,8 +1,11 @@
 /* Confere o "Esta foto é da cor:" embaixo de cada foto do cadastro: a marca
    que ja estava gravada aparece, a escolha vai junto ao salvar, a cor segue a
-   foto quando outra e apagada, some quando o produto nao tem duas cores (com uma so, fica o recado do que falta), e
-   ninguem que salva por outro caminho (promocao rapida, importacao) apaga a
-   marcacao. Tambem a lista "Pedidos do site" pedindo a foto da cor.
+   foto quando outra e apagada, segue a cor quando ela troca de nome, some
+   quando o produto nao tem duas cores, e ninguem que salva por outro caminho
+   (promocao rapida, importacao) apaga a marcacao. Tambem o botao de foto
+   dentro de cada cor em "Cores e tamanhos" (pôr, trocar, remover, limite de
+   4, cor repetida, cor sem nome) e a lista "Pedidos do site" pedindo a foto
+   da cor.
 
    Roda contra a copia dublada que o montar-teste.mjs gera, servida em
    127.0.0.1:8799:
@@ -64,6 +67,28 @@ const ultimoSalvar = () => pag.evaluate(() => {
   return l[l.length - 1] || null;
 });
 const marca = (nome) => pag.evaluate((n) => window.__marca(window.__fotosCor[n]), nome);
+/* o que cada cor em "Cores e tamanhos" mostra: a foto (qual da grade), os botoes, o texto */
+const linhas = () => pag.evaluate(() => {
+  const nomes = {};
+  Object.keys(window.__fotosCor).forEach((k) => { nomes[window.__fotosCor[k]] = k.toLowerCase(); });
+  const grade = Array.from(document.querySelectorAll("#photo-preview-grid .photo-preview-item img")).map((i) => i.getAttribute("src"));
+  return Array.from(document.querySelectorAll("#variant-list .variant-row")).map((r) => {
+    const c = r.querySelector(".av-cor-linha-foto");
+    if (!c) return null;
+    const img = c.querySelector("img");
+    const src = img ? img.getAttribute("src") : "";
+    return {
+      foto: img ? (nomes[src] || "nova") : "",
+      posicao: img ? grade.indexOf(src) : -1,
+      botoes: Array.from(c.querySelectorAll("button")).map((b) => b.textContent.trim()),
+      texto: (c.querySelector(".av-cor-linha-nota, .av-cor-linha-texto") || {}).textContent || ""
+    };
+  });
+});
+const png = (n) => Buffer.from(readFileSync(new URL("../site/teste/fotos-cor.js", import.meta.url), "utf8")
+  .match(new RegExp("export const " + n + ' = "data:image/png;base64,([^"]+)"'))[1], "base64");
+const nFotos = (n) => pag.waitForFunction((x) => document.querySelectorAll("#photo-preview-grid .photo-preview-item").length === x, n, { timeout: 5000 });
+const marcasDe = (envio) => (envio ? envio.catalogo.imagens.map((t) => t.length + ":" + t.slice(-32)) : []);
 async function salvar() {
   await pag.evaluate(() => { window.__envios.length = 0; });
   await pag.locator("#btn-save-product").click();
@@ -112,9 +137,9 @@ await corInputs.nth(2).fill("Preta");
 await pag.waitForTimeout(150);
 e = await estado();
 vale('quando nenhuma variação usa mais "Preto", ele sai da lista', igual(e.opcoes[0], ["Todas as cores", "Azul", "Preta"]), e.opcoes[0]);
-vale("e a foto que era Preto volta para Todas", e.valores[2] === "", e.valores);
+vale("e a foto que era do Preto vai junto para Preta", e.valores[2] === "Preta", e.valores);
 envio = await salvar();
-vale("a cor que não existe mais não vai para o banco", envio && igual(envio.catalogo.fotos_cor, { [AZUL]: "Azul" }), envio && envio.catalogo.fotos_cor);
+vale("salva com o nome novo", envio && igual(envio.catalogo.fotos_cor, { [AZUL]: "Azul", [PRETA]: "Preta" }), envio && envio.catalogo.fotos_cor);
 
 console.log("\n== produto com uma cor só, ou serviço ==");
 await editar("p3");
@@ -123,7 +148,9 @@ await pag.waitForTimeout(150);
 e = await estado();
 /* sobraram Preto 33 e Preto 34: duas linhas, uma cor so (como Azul 36 e Azul 34) */
 vale("com uma cor só (duas linhas Preto), o campo some", e.valores.every((v) => v === null), e);
-vale("e no lugar fica o recado do que falta: duas cores diferentes", /pelo menos duas cores diferentes/.test(e.dica) && !/aparece a foto marcada/.test(e.dica), e.dica);
+vale("e não fica recado embaixo das fotos (o botão de foto está dentro da cor)", !e.dica, e.dica);
+let l = await linhas();
+vale('dentro da cor Preto aparece "+ Adicionar foto desta cor"; a segunda linha Preto usa a mesma', l.length === 2 && igual(l[0].botoes, ["+ Adicionar foto desta cor"]) && /mesma foto da primeira linha Preto/.test(l[1].texto), l);
 await corInputs.nth(1).fill("Azul");
 await corInputs.nth(1).dispatchEvent("input");
 await pag.waitForTimeout(150);
@@ -148,6 +175,81 @@ e = await estado();
 vale("produto sem cores e sem fotos não ganha nada", e.quais.length === 0 && e.fotos === 0 && !e.dica, e);
 await pag.locator("#btn-cancel").click();
 
+console.log("\n== o botão de foto dentro de cada cor ==");
+await editar("p3");
+l = await linhas();
+vale("a cor Azul mostra a foto dela, com Trocar e Remover", l[0] && l[0].foto === "azul" && l[0].posicao === 1 && igual(l[0].botoes, ["Trocar foto", "Remover foto"]), l[0]);
+vale('a cor Preto, sem foto marcada, tem "+ Adicionar foto desta cor"', l[1] && l[1].foto === "" && igual(l[1].botoes, ["+ Adicionar foto desta cor"]), l[1]);
+vale("a segunda linha Preto não repete o botão", l[2] && !l[2].botoes.length && /mesma foto da primeira linha Preto/.test(l[2].texto), l[2]);
+await pag.locator('#variant-list [data-av-cor-arquivo="1"]').setInputFiles({ name: "x.gif", mimeType: "image/gif", buffer: Buffer.from("GIF89a") });
+await pag.waitForTimeout(150);
+e = await estado();
+vale("arquivo que não é JPG, PNG ou WEBP não entra", e.fotos === 3 && /JPG, PNG ou WEBP/.test(await pag.locator("#toast").textContent()), e.fotos);
+const [escolha] = await Promise.all([pag.waitForEvent("filechooser"), pag.locator('#variant-list [data-av-cor-escolher="1"]').click()]);
+vale("tocar no botão abre a escolha de uma foto, só imagem", !escolha.isMultiple() && (await escolha.element().getAttribute("accept")) === "image/jpeg,image/png,image/webp");
+await escolha.setFiles({ name: "preta.png", mimeType: "image/png", buffer: png("FOTO_PRETA") });
+await nFotos(4);
+await pag.waitForTimeout(150);
+e = await estado(); l = await linhas();
+vale("a foto entra como a quarta, já marcada como Preto", e.fotos === 4 && igual(e.valores, ["", "Azul", "", "Preto"]), e.valores);
+vale("e a cor Preto passa a mostrar a foto nova", l[1].posicao === 3 && l[1].foto === "nova" && igual(l[1].botoes, ["Trocar foto", "Remover foto"]), l[1]);
+vale("o Salvar volta ao normal depois da foto", (await pag.locator("#btn-save-product").textContent()).trim() === "Salvar" && !(await pag.locator("#btn-save-product").isDisabled()));
+await pag.locator("#btn-add-color").click();
+await pag.waitForTimeout(100);
+l = await linhas();
+vale("cor nova, ainda sem nome, pede o nome antes da foto", l[3] && !l[3].botoes.length && /Escreva o nome da cor/.test(l[3].texto), l[3]);
+await corInputs.nth(3).fill("Verde");
+await pag.waitForTimeout(100);
+await pag.locator('#variant-list [data-av-cor-arquivo="3"]').setInputFiles({ name: "verde.png", mimeType: "image/png", buffer: png("FOTO_GERAL") });
+await pag.waitForTimeout(300);
+e = await estado();
+const aviso = await pag.locator("#toast").textContent();
+vale("com 4 fotos, a cor nova avisa do limite e não entra foto", e.fotos === 4 && /limite/.test(aviso) && /Fotos do item/.test(aviso), aviso);
+const [troca] = await Promise.all([pag.waitForEvent("filechooser"), pag.locator('#variant-list [data-av-cor-escolher="0"]').click()]);
+await troca.setFiles({ name: "azul-nova.jpg", mimeType: "image/jpeg", buffer: readFileSync(new URL("../site/teste/foto-a.jpg", import.meta.url)) });
+await pag.waitForFunction(() => !/^data:image\/png/.test(document.querySelectorAll("#photo-preview-grid .photo-preview-item img")[1].getAttribute("src")), null, { timeout: 5000 });
+await pag.waitForTimeout(150);
+e = await estado(); l = await linhas();
+vale("Trocar foto põe a nova no lugar da antiga, mesmo com 4", e.fotos === 4 && !e.quais.includes("azul") && e.quais[1] === "outra" && e.valores[1] === "Azul", e);
+vale("e a cor Azul mostra a nova", l[0].posicao === 1 && l[0].foto === "nova", l[0]);
+await pag.locator('#variant-list [data-av-cor-remover="1"]').click();
+await pag.waitForTimeout(150);
+e = await estado(); l = await linhas();
+vale("Remover foto tira a foto do Preto (sobram 3) e volta o botão de pôr", e.fotos === 3 && igual(e.valores, ["", "Azul", ""]) && igual(l[1].botoes, ["+ Adicionar foto desta cor"]), { valores: e.valores, linha: l[1] });
+await pag.locator('#variant-list [data-av-cor-arquivo="3"]').setInputFiles({ name: "verde.png", mimeType: "image/png", buffer: png("FOTO_GERAL") });
+await nFotos(4);
+await corInputs.nth(3).fill("");
+await corInputs.nth(3).fill("Verde Musgo");
+await pag.waitForTimeout(150);
+e = await estado(); l = await linhas();
+vale("apagando o nome e escrevendo outro, a foto vai junto", l[3].posicao === 3 && e.valores[3] === "Verde Musgo", { valores: e.valores, linha: l[3] });
+envio = await salvar();
+let m = marcasDe(envio);
+vale("salvar leva cada foto com a sua cor", envio && m.length === 4 && m[0] === GERAL && m[2] === PRETA && igual(envio.catalogo.fotos_cor, { [m[1]]: "Azul", [m[3]]: "Verde Musgo" }), envio && envio.catalogo.fotos_cor);
+
+console.log("\n== uma cor só, como a Sandália da Fashion Kids ==");
+await pag.locator("#btn-new-product").click();
+await pag.waitForSelector("#modal-product.open");
+await pag.locator("#product-name").fill("Sandália");
+await pag.locator("#product-price").fill("59.90");
+await pag.locator("#product-photo").setInputFiles({ name: "geral.png", mimeType: "image/png", buffer: png("FOTO_GERAL") });
+await nFotos(1);
+await pag.locator("#btn-add-color").click();
+await corInputs.nth(0).fill("Vermelho");
+await pag.waitForTimeout(100);
+l = await linhas();
+vale('escrevendo Vermelho, aparece "+ Adicionar foto desta cor" dentro da cor', l.length === 1 && igual(l[0].botoes, ["+ Adicionar foto desta cor"]), l);
+const [esc2] = await Promise.all([pag.waitForEvent("filechooser"), pag.locator('#variant-list [data-av-cor-escolher="0"]').click()]);
+await esc2.setFiles({ name: "vermelho.jpg", mimeType: "image/jpeg", buffer: readFileSync(new URL("../site/teste/foto-b.jpg", import.meta.url)) });
+await nFotos(2);
+await pag.waitForTimeout(150);
+e = await estado(); l = await linhas();
+vale("a foto entra como segunda; a primeira continua a principal", e.fotos === 2 && l[0].posicao === 1 && igual(l[0].botoes, ["Trocar foto", "Remover foto"]), l[0]);
+vale("com uma cor só, embaixo das fotos não aparece campo nem recado", e.valores.every((v) => v === null) && !e.dica, e);
+envio = await salvar();
+m = marcasDe(envio);
+vale("salva a foto marcada como Vermelho", envio && m.length === 2 && igual(envio.catalogo.fotos_cor, { [m[1]]: "Vermelho" }) && igual(envio.catalogo.variacoes.map((v) => v.cor), ["Vermelho"]), envio && envio.catalogo.fotos_cor);
+
 console.log("\n== cadastro novo, como a Flávia faz ==");
 await pag.locator("#btn-new-product").click();
 await pag.waitForSelector("#modal-product.open");
@@ -157,8 +259,6 @@ await pag.locator("#btn-add-color").click();
 await pag.locator('#variant-list input[data-variant-field="cor"]').nth(0).fill("Azul");
 await pag.locator("#btn-add-color").click();
 await pag.locator('#variant-list input[data-variant-field="cor"]').nth(1).fill("Preto");
-const png = (n) => Buffer.from(readFileSync(new URL("../site/teste/fotos-cor.js", import.meta.url), "utf8")
-  .match(new RegExp("export const " + n + ' = "data:image/png;base64,([^"]+)"'))[1], "base64");
 await pag.locator("#product-photo").setInputFiles([
   { name: "azul.png", mimeType: "image/png", buffer: png("FOTO_AZUL") },
   { name: "preta.png", mimeType: "image/png", buffer: png("FOTO_PRETA") }
@@ -243,6 +343,30 @@ if (folhas.length) {
     vale(nome + ": cada campo fica embaixo da sua foto, sem cobrir a foto", medida.abaixoDaFoto && medida.fotoInteira, medida);
     vale(nome + ": a tela não rola para o lado", !medida.rolaDeLado, medida);
     vale(nome + ': "Todas as cores" cabe inteiro na caixa', medida.textoCabe, medida);
+    await p2.locator("#btn-add-color").click();
+    await p2.locator('#variant-list input[data-variant-field="cor"]').nth(3).fill("Vermelho");
+    const secao = p2.locator("#variant-section");
+    await secao.scrollIntoViewIfNeeded();
+    await p2.waitForTimeout(300);
+    const cores = await p2.evaluate(() => Array.from(document.querySelectorAll("#variant-list .variant-row")).map((r) => {
+      const rr = r.getBoundingClientRect();
+      const c = r.querySelector(".av-cor-linha-foto");
+      if (!c) return { falta: true };
+      const cr = c.getBoundingClientRect();
+      const campos = Array.from(r.querySelectorAll("input:not([type=file]), .variant-remove")).map((i) => i.getBoundingClientRect().bottom);
+      const botoes = Array.from(c.querySelectorAll("button")).map((b) => b.getBoundingClientRect());
+      return {
+        dentro: cr.left >= rr.left - 1 && cr.right <= rr.right + 1 && cr.bottom <= rr.bottom + 1,
+        larguraToda: cr.width >= rr.width - 40,
+        embaixo: cr.top >= Math.max(...campos) - 1,
+        botoes: botoes.length,
+        botoesOk: botoes.every((b) => b.height >= 40 && b.right <= rr.right + 1 && b.left >= rr.left - 1)
+      };
+    }));
+    vale(nome + ": em cada cor, a parte da foto fica embaixo dos campos, dentro da caixa, na largura toda", cores.length === 4 && cores.every((c) => c.dentro && c.embaixo && c.larguraToda), cores);
+    vale(nome + ": os botões de foto aparecem inteiros, com altura de toque", cores[0].botoes === 2 && cores[3].botoes === 1 && cores.every((c) => c.botoesOk), cores);
+    vale(nome + ": com a cor nova, a tela continua sem rolar para o lado", await p2.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
+    await secao.screenshot({ path: PASTA + "/crm-cor-botao-" + nome + ".png" });
     vale(nome + ": sem erro de JavaScript", errosTela.length === 0, errosTela);
     await area.screenshot({ path: PASTA + "/crm-foto-cor-" + nome + ".png" });
     await c2.close();
