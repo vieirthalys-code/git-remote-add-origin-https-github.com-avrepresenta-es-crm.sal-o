@@ -522,6 +522,24 @@ export const NAVEGADOR = `
       conferir();
     });
 
+    /* Uma chave sorteada para cada sacola. Apertar de novo com a mesma sacola
+       manda a mesma chave, e o pedido nao duplica; outra sacola, outra chave. */
+    var CHAVE_PEDIDO = CHAVE + ":pedido";
+    function chaveDaSacola(sacola) {
+      var foto = JSON.stringify(sacola);
+      try {
+        var guardada = JSON.parse(localStorage.getItem(CHAVE_PEDIDO) || "null");
+        if (guardada && guardada.sacola === foto && /^[A-Za-z0-9]{16,40}$/.test(guardada.chave || "")) return guardada.chave;
+      } catch (e) {}
+      var bytes = new Uint8Array(12);
+      try { crypto.getRandomValues(bytes); } catch (e) {
+        for (var i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+      }
+      var nova = Array.prototype.map.call(bytes, function (b) { return ("0" + b.toString(16)).slice(-2); }).join("");
+      try { localStorage.setItem(CHAVE_PEDIDO, JSON.stringify({ sacola: foto, chave: nova })); } catch (e) {}
+      return nova;
+    }
+
     var bFinalizar = document.querySelector("[data-finalizar]");
     if (bFinalizar) bFinalizar.addEventListener("click", function () {
       var sacola = lerSacola();
@@ -534,12 +552,12 @@ export const NAVEGADOR = `
         headers: { "content-type": "application/json" },
         /* a sacola nao pede nome nem observacao: a loja ja ve quem e pelo
            numero do WhatsApp, e o resto se combina na conversa */
-        body: JSON.stringify({ itens: sacola })
+        body: JSON.stringify({ itens: sacola, chave: chaveDaSacola(sacola) })
       }).then(function (r) { return r.json(); }).then(function (d) {
         bFinalizar.disabled = false;
         bFinalizar.textContent = antes;
         if (!d.ok || !d.url_whatsapp) { recado(d.mensagem || "Não consegui montar o pedido agora."); conferir(); return; }
-        try { localStorage.removeItem(CHAVE); } catch (e) {}
+        try { localStorage.removeItem(CHAVE); localStorage.removeItem(CHAVE_PEDIDO); } catch (e) {}
         pintarContador();
         window.location.href = d.url_whatsapp;
       }).catch(function () {

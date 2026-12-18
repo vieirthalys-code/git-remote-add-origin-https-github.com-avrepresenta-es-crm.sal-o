@@ -38,7 +38,7 @@ function urlFoto(base, produtoId, indice) {
   return `${base}/imagem/${produtoId}/${indice}`;
 }
 
-function cabecalhoDaLoja(loja, base, titulo, descricao, canonica, imagemSocial) {
+function cabecalhoDaLoja(loja, base, titulo, descricao, canonica, imagemSocial, foraDaBusca) {
   const corDestaque = (loja && loja.cores && loja.cores.destaque) || "#2b6e93";
   const corFundo = (loja && loja.cores && loja.cores.fundo) || "#f6f5f2";
   const corTinta = (loja && loja.cores && loja.cores.tinta) || "#20201e";
@@ -49,6 +49,7 @@ function cabecalhoDaLoja(loja, base, titulo, descricao, canonica, imagemSocial) 
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>${escapar(titulo)}</title>
 <meta name="description" content="${escapar(descricao)}">
+${foraDaBusca ? `<meta name="robots" content="noindex, nofollow">` : ""}
 <link rel="canonical" href="${escapar(canonica)}">
 <meta name="theme-color" content="${escapar(corFundo)}">
 <meta property="og:type" content="website">
@@ -504,6 +505,104 @@ export function paginaSacola(dados) {
     </main>` +
     rodape(loja, base, menu) +
     fim({ pagina: "sacola", loja: { slug: loja.slug, titulo: loja.titulo, whatsapp: loja.whatsapp }, base });
+}
+
+/* ---------- o pedido aberto pelo link do WhatsApp ----------
+   Quem abre e a loja, para separar as pecas, ou o proprio cliente. Cada peca
+   vem com a foto grande, a cor, o tamanho e a quantidade bem a vista. Nada de
+   numero de pedido nem codigo: so o que serve para separar e entregar. */
+
+const FUSO_DA_LOJA = "America/Fortaleza";
+
+function quandoFoiFeito(iso) {
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return "";
+  const partes = {};
+  for (const p of new Intl.DateTimeFormat("pt-BR", {
+    timeZone: FUSO_DA_LOJA, day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23"
+  }).formatToParts(d)) partes[p.type] = p.value;
+  return `${partes.day}/${partes.month}/${partes.year} às ${partes.hour}:${partes.minute}`;
+}
+
+function quantidadeBonita(q) {
+  const n = Number(q);
+  if (!isFinite(n)) return "";
+  return Number.isInteger(n) ? String(n) : String(n).replace(".", ",");
+}
+
+function pecas(n) {
+  return n === 1 ? "1 peça" : `${quantidadeBonita(n)} peças`;
+}
+
+function itemDoPedido(i, base) {
+  const nome = escapar(i.nome);
+  const qtd = Number(i.quantidade) || 0;
+  const unitario = Number(i.preco_unitario) || 0;
+  const subtotal = Number(i.subtotal) || 0;
+  const foto = i.tem_foto
+    ? `<img src="${escapar(urlFoto(base, i.produto_id, 0))}" alt="${nome}" loading="lazy" decoding="async">`
+    : `<span class="sem-foto">${ICONE_SACOLA_GRANDE}<span>Sem foto</span></span>`;
+  const moldura = i.no_catalogo
+    ? `<a class="pedido-foto" href="${escapar(base)}/produto/${escapar(i.produto_id)}" aria-label="Ver ${nome} no catálogo">${foto}</a>`
+    : `<div class="pedido-foto">${foto}</div>`;
+  const ficha = [];
+  if (i.cor) ficha.push(`<div><dt>Cor</dt><dd>${escapar(i.cor)}</dd></div>`);
+  if (i.tamanho) ficha.push(`<div><dt>Tamanho</dt><dd>${escapar(i.tamanho)}</dd></div>`);
+  ficha.push(`<div><dt>Quantidade</dt><dd>${quantidadeBonita(qtd)}</dd></div>`);
+  const valor = subtotal > 0
+    ? `<p class="pedido-valor">${qtd > 1 ? `<span>${quantidadeBonita(qtd)} × ${dinheiro(unitario)}</span> ` : ""}<strong>${dinheiro(subtotal)}</strong></p>`
+    : "";
+  return `<li class="pedido-item">
+      ${moldura}
+      <div class="pedido-info">
+        <h2>${nome}</h2>
+        <dl class="pedido-ficha">${ficha.join("")}</dl>
+        ${valor}
+      </div>
+    </li>`;
+}
+
+export function paginaPedido(dados) {
+  const { loja, pedido, base, canonica, origem } = dados;
+  const itens = Array.isArray(pedido.itens) ? pedido.itens : [];
+  const total = Number(pedido.total) || 0;
+  const somaPecas = itens.reduce((s, i) => s + (Number(i.quantidade) || 0), 0);
+  const quando = quandoFoiFeito(pedido.criado_em);
+  const logo = marcaDaLoja(loja, base, "logo");
+
+  const titulo = `Pedido com ${pecas(somaPecas)} — ${loja.titulo}`;
+  const resumoCurto = itens.slice(0, 3).map((i) => {
+    const detalhe = [i.cor, i.tamanho].filter(Boolean).join(", ");
+    return `${quantidadeBonita(i.quantidade)}x ${i.nome}${detalhe ? ` (${detalhe})` : ""}`;
+  }).join(" · ") + (itens.length > 3 ? ` e mais ${itens.length - 3}` : "");
+  const descricao = (resumoCurto + (total > 0 ? `. Total ${dinheiro(total)}` : "")).slice(0, 190);
+  const comFoto = itens.find((i) => i.tem_foto);
+  const imagemSocial = comFoto ? origem + urlFoto(base, comFoto.produto_id, 0) : "";
+
+  return cabecalhoDaLoja(loja, base, titulo, descricao, canonica, imagemSocial, true) +
+    `<header class="topo topo-pedido">
+  <div class="faixa topo-grade">
+    <a class="marca" href="${escapar(inicio(base))}">
+      ${logo ? `<img class="logo-topo" src="${escapar(logo)}" alt="" loading="eager" decoding="async">` : ""}<span class="marca-nome">${escapar(loja.titulo)}</span>
+    </a>
+  </div>
+</header>
+<main id="conteudo" class="faixa pedido">
+  <div class="pedido-cabeca">
+    ${quando ? `<p class="pedido-quando">Pedido feito em ${escapar(quando)}</p>` : ""}
+    <h1>Pedido com ${pecas(somaPecas)}</h1>
+  </div>
+  <ul class="pedido-itens">
+    ${itens.map((i) => itemDoPedido(i, base)).join("")}
+  </ul>
+  ${total > 0 ? `<p class="pedido-total"><span>Total</span> <strong>${dinheiro(total)}</strong></p>` : ""}
+  <p class="pedido-volta"><a href="${escapar(inicio(base))}">Ver o catálogo da loja</a></p>
+</main>
+<footer class="rodape rodape-pedido">
+  <div class="faixa creditos"><span>© ${new Date().getFullYear()} ${escapar(loja.titulo)}. Todos os direitos reservados.</span><span>Desenvolvido por AV Representações e Tecnologias</span></div>
+</footer>
+</body>
+</html>`;
 }
 
 function esqueletoDaSacola() {

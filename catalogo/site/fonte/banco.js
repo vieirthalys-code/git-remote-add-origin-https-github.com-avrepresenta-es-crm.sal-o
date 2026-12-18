@@ -1,4 +1,4 @@
-/* Conversa com o banco. O site só enxerga três funções, e nenhuma tabela.
+/* Conversa com o banco. O site só enxerga quatro funções, e nenhuma tabela.
    Quem decide preço, promoção e estoque é sempre o banco, nunca o navegador. */
 
 import postgres from "postgres";
@@ -32,5 +32,12 @@ export async function conferirSacola(sql, slug, itens) {
 
 export async function registrarIntencao(sql, slug, itens, cliente) {
   const linhas = await sql`SELECT public.crm_catalogo_intencao_criar(${slug}, ${sql.json(itens)}, ${sql.json(cliente)}) AS r`;
+  return linhas[0] && linhas[0].r;
+}
+
+/* O pedido aberto pelo link que vai no WhatsApp. Sem o código certo, o banco
+   não devolve nada. */
+export async function lerPedido(sql, slug, codigo) {
+  const linhas = await sql`SELECT public.crm_catalogo_pedido_publico(${slug}, ${codigo}) AS r`;
   return linhas[0] && linhas[0].r;
 }

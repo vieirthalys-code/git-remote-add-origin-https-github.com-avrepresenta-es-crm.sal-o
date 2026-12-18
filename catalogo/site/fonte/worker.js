@@ -3,15 +3,17 @@
    navegador: /nome-da-loja, ou o domínio próprio quando a loja tiver um.
    Aqui não existe login de cliente, não existe pagamento e não existe n8n. */
 
-import { abrir, vitrine, conferirSacola, registrarIntencao } from "./banco.js";
-import { paginaLoja, paginaProduto, paginaSacola, paginaAviso, blocoVitrine, escapar, dinheiro, VERSAO } from "./paginas.js";
+import { abrir, vitrine, conferirSacola, registrarIntencao, lerPedido } from "./banco.js";
+import { paginaLoja, paginaProduto, paginaSacola, paginaPedido, paginaAviso, blocoVitrine, escapar, dinheiro, VERSAO } from "./paginas.js";
 import { ESTILO } from "./estilo.js";
 import { NAVEGADOR } from "./navegador.js";
 
 const SLUG_VALIDO = /^[a-z0-9]([a-z0-9-]{0,58}[a-z0-9])?$/;
 const UUID_VALIDO = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/* O codigo sorteado do link do pedido: letras, numeros, - e _. */
+const CODIGO_VALIDO = /^[A-Za-z0-9_-]{16,32}$/;
 const CORPO_MAXIMO = 16 * 1024;
-const RESERVADOS = new Set(["api", "assets", "favicon.ico", "robots.txt", "sitemap.xml", "imagem", "marca", "produto", "sacola", "ir", "_health"]);
+const RESERVADOS = new Set(["api", "assets", "favicon.ico", "robots.txt", "sitemap.xml", "imagem", "marca", "produto", "sacola", "pedido", "ir", "_health"]);
 
 function nonce() {
   const bytes = new Uint8Array(16);
@@ -123,8 +125,9 @@ function limparItens(cru) {
 }
 
 /* A mensagem que o cliente manda para a loja. Escrita como gente escreve:
-   sem código, sem número de pedido, sem nada de sistema. */
-function mensagemDoPedido(resposta, cliente) {
+   sem código, sem número de pedido, sem nada de sistema. No fim vai o link
+   com a foto de cada peça, para a loja separar sem precisar procurar. */
+function mensagemDoPedido(resposta, cliente, linkDasFotos) {
   const linhas = [];
   linhas.push("Oi! Montei um pedido pelo catálogo:");
   linhas.push("");
@@ -148,6 +151,11 @@ function mensagemDoPedido(resposta, cliente) {
   if (cliente.observacao) {
     linhas.push("");
     linhas.push(cliente.observacao);
+  }
+  if (linkDasFotos) {
+    linhas.push("");
+    linhas.push("As fotos de cada peça estão neste link:");
+    linhas.push(linkDasFotos);
   }
   return linhas.join("\n");
 }
@@ -350,9 +358,14 @@ export default {
             nome: String(corpo.nome || "").trim().slice(0, 80),
             observacao: String(corpo.observacao || "").trim().slice(0, 400)
           };
+          /* A chave que o navegador sorteia para esta sacola. Sem ela, duas
+             pessoas que montassem a mesma sacola cairiam no mesmo pedido; com
+             ela, apertar de novo a mesma sacola continua sem duplicar. */
+          const daSacola = String(corpo.chave || "").replace(/[^A-Za-z0-9]/g, "").slice(0, 40);
           const impressao = await crypto.subtle.digest(
             "SHA-256",
-            new TextEncoder().encode(slug + "|" + JSON.stringify(itens) + "|" + cliente.nome + "|" + cliente.observacao)
+            new TextEncoder().encode(slug + "|" + JSON.stringify(itens) + "|" + cliente.nome + "|" + cliente.observacao +
+              (daSacola ? "|" + daSacola : ""))
           );
           cliente.chave = Array.from(new Uint8Array(impressao)).slice(0, 20)
             .map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -363,12 +376,27 @@ export default {
           }
           const numero = String((r.loja && r.loja.whatsapp) || "").replace(/\D/g, "");
           if (!numero) return json({ ok: false, mensagem: "Esta loja ainda não está recebendo pedidos por aqui. Tente de novo mais tarde." }, 409);
-          const texto = mensagemDoPedido(r, cliente);
+          const link = CODIGO_VALIDO.test(String(r.codigo || "")) ? url.origin + base + "/pedido/" + r.codigo : "";
+          const texto = mensagemDoPedido(r, cliente, link);
           return json({ ok: true, url_whatsapp: `https://wa.me/${numero}?text=${encodeURIComponent(texto)}` });
         }
 
         fecha();
         return json({ ok: false }, 404);
+      }
+
+      /* ---------- o pedido com as fotos (o link que vai no WhatsApp) ---------- */
+      if (resto[0] === "pedido" && metodo !== "POST") {
+        const codigo = String(resto[1] || "");
+        if (!CODIGO_VALIDO.test(codigo) || resto.length > 2) { fecha(); return naoAchei(); }
+        const r = await lerPedido(sql, slug, codigo);
+        const v = r && r.ok ? await vitrine(sql, slug, { produto_id: PRODUTO_NENHUM, limite: 1 }) : null;
+        fecha();
+        if (!r || !r.ok || !v || !v.ok) return naoAchei("Não achamos este pedido. Confira se o link chegou inteiro.");
+        return html(paginaPedido({
+          loja: v.loja, pedido: r.pedido, base,
+          canonica: url.origin + base + "/pedido/" + codigo, origem: url.origin
+        }), { extra: { "x-robots-tag": "noindex, nofollow" } });
       }
 
       /* ---------- sacola ---------- */

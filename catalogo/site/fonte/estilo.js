@@ -361,6 +361,46 @@ body.com-carrinho .creditos{padding-bottom:calc(5.5rem + env(safe-area-inset-bot
   .creditos{flex-direction:column}
 }
 
+/* ---------- pedido aberto pelo link do WhatsApp ---------- */
+/* Uma coluna so, como uma lista de separacao: a foto grande de um lado e, do
+   outro, o que se confere com a peca na mao. Cor, tamanho e quantidade vem em
+   letra maior que o resto. O topo so tem a marca, sem menu nem sacola. */
+.topo-pedido{position:static}
+.topo-pedido .topo-grade{display:flex;min-height:4.5rem;padding-block:.5rem}
+.pedido{max-width:46rem;padding-block:var(--entre-blocos) 0}
+.pedido-cabeca{margin-bottom:1.2rem}
+.pedido-quando{margin:0 0 .25rem;color:var(--apagado);font-size:.95rem;font-variant-numeric:tabular-nums}
+.pedido h1{margin:0;font-size:clamp(1.4rem,3vw,1.9rem);font-weight:500;letter-spacing:-.02em;line-height:1.2;text-wrap:balance}
+.pedido-itens{list-style:none;margin:0;padding:0;border-top:1px solid var(--linha)}
+.pedido-item{display:grid;grid-template-columns:minmax(0,13rem) minmax(0,1fr);gap:1.4rem;padding:1.3rem 0;border-bottom:1px solid var(--linha);align-items:start}
+.pedido-foto{display:block;background:var(--moldura);border:1px solid var(--linha);border-radius:var(--raio-cartao);overflow:hidden;aspect-ratio:4/5;max-width:100%;text-decoration:none;color:var(--apagado)}
+.pedido-foto img{width:100%;height:100%;object-fit:cover}
+.pedido-foto .sem-foto{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.4rem;height:100%;font-size:.85rem}
+.pedido-info{min-width:0}
+.pedido-info h2{margin:0 0 .8rem;font-size:1.2rem;font-weight:500;line-height:1.3;letter-spacing:-.01em;overflow-wrap:anywhere}
+.pedido-ficha{margin:0;display:grid;gap:.45rem}
+.pedido-ficha div{display:grid;grid-template-columns:6.5rem minmax(0,1fr);align-items:baseline;gap:.75rem}
+.pedido-ficha dt{color:var(--apagado);font-size:.9rem}
+.pedido-ficha dd{margin:0;font-size:1.15rem;font-weight:500;overflow-wrap:anywhere}
+.pedido-valor{margin:.9rem 0 0;display:flex;flex-wrap:wrap;align-items:baseline;gap:.2rem .7rem;font-variant-numeric:tabular-nums}
+.pedido-valor span{color:var(--apagado);font-size:.9rem}
+.pedido-valor strong{font-weight:500}
+.pedido-total{margin:0;display:flex;justify-content:space-between;align-items:baseline;gap:1rem;padding:1.1rem 0;font-size:1.25rem;font-variant-numeric:tabular-nums}
+.pedido-total strong{font-weight:500}
+.pedido-volta{margin:.2rem 0 0}
+.pedido-volta a{display:inline-flex;align-items:center;min-height:var(--area-toque);color:var(--apagado)}
+.pedido-volta a:hover{color:var(--tinta)}
+.rodape-pedido .creditos{border-top:0}
+.topo-pedido .topo-grade,.rodape-pedido .creditos{max-width:46rem}
+@media (max-width:40rem){
+  .pedido-item{grid-template-columns:minmax(0,40%) minmax(0,1fr);gap:1rem;padding:1rem 0}
+  .pedido-info h2{font-size:1.05rem;margin-bottom:.6rem}
+  .pedido-ficha{gap:.35rem}
+  .pedido-ficha div{grid-template-columns:minmax(0,1fr);gap:0}
+  .pedido-ficha dd{font-size:1.05rem}
+  .pedido-total{font-size:1.15rem}
+}
+
 /* ---------- aviso de página ---------- */
 .aviso-pagina{max-width:46ch;margin:0 auto;padding:5rem var(--respiro)}
 .aviso-pagina h1{font-size:1.5rem;font-weight:500;margin:0 0 .6rem;letter-spacing:-.01em}

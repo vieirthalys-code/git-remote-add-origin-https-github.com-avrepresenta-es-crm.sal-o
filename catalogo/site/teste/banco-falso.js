@@ -83,11 +83,50 @@ export async function conferirSacola(_sql, slug, itens) {
 
 export const intencoes = [];
 
+/* Igual ao banco: cada pedido ganha um codigo sorteado para o link, e a mesma
+   chave devolve o mesmo pedido em vez de criar outro. */
+function sortearCodigo() {
+  const letras = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (b) => letras[b % 64]).join("");
+}
+
 export async function registrarIntencao(sql, slug, itens, cliente) {
   const r = await conferirSacola(sql, slug, itens);
   if (!r.ok) return r;
   if (!r.itens.length) return { ok: false, erro: "SACOLA_VAZIA" };
-  const jaTem = intencoes.find((i) => i.chave === cliente.chave);
-  if (!jaTem) intencoes.push({ chave: cliente.chave, total: r.total, itens: r.itens.length });
-  return { ok: true, loja: r.loja, itens: r.itens, total: r.total, aviso_geral: r.aviso_geral };
+  let pedido = intencoes.find((i) => i.chave === cliente.chave);
+  if (!pedido) {
+    pedido = {
+      chave: cliente.chave, codigo: sortearCodigo(), criado_em: new Date().toISOString(),
+      total: r.total, itens: r.itens.length,
+      linhas: r.itens.map((i) => ({
+        produto_id: i.produto_id, nome: i.nome, cor: i.cor || "", tamanho: i.tamanho || "",
+        quantidade: i.quantidade, preco_unitario: i.exibir_preco ? i.preco_unitario : 0,
+        subtotal: i.exibir_preco ? i.subtotal : 0
+      }))
+    };
+    intencoes.push(pedido);
+  }
+  return { ok: true, loja: r.loja, itens: r.itens, total: r.total, aviso_geral: r.aviso_geral,
+    codigo: pedido.codigo, criado_em: pedido.criado_em };
+}
+
+export async function lerPedido(_sql, slug, codigo) {
+  if (!/^[A-Za-z0-9_-]{16,32}$/.test(String(codigo || ""))) return { ok: false, erro: "PEDIDO_NAO_ENCONTRADO" };
+  if (slug !== LOJA.slug) return { ok: false, erro: "LOJA_NAO_ENCONTRADA" };
+  const pedido = intencoes.find((i) => i.codigo === codigo);
+  if (!pedido) return { ok: false, erro: "PEDIDO_NAO_ENCONTRADO" };
+  return {
+    ok: true,
+    pedido: {
+      criado_em: pedido.criado_em,
+      total: pedido.total,
+      itens: pedido.linhas.map((l) => {
+        const p = catalogo().find((x) => x.id === l.produto_id);
+        return Object.assign({}, l, { no_catalogo: !!p, tem_foto: !!(p && p.imagens && p.imagens.length) });
+      })
+    }
+  };
 }
