@@ -115,7 +115,7 @@ Variáveis do worker:
 - `BANCO_URL` — **secret**, nunca variável comum nem arquivo
 - `DOMINIOS_DAS_LOJAS` — opcional, JSON de domínio → loja
 - `MENU_DAS_LOJAS` — opcional, JSON de loja → lista fixa do menu, por exemplo
-  `{"fashion-kids":["Homens","Mulheres","Sapatos","Ofertas"]}`. Sem ela, o menu
+  `{"fashion-kids":["Homens","Mulheres","Calçados","Ofertas"]}`. Sem ela, o menu
   mostra as categorias que os produtos publicados têm.
 
 ## Rodar na sua máquina
@@ -212,7 +212,9 @@ navegador baixa o novo na hora, sem ninguém precisar limpar nada.
 ## Menu da loja
 
 A lista do menu fica na configuração `MENU_DAS_LOJAS` do worker (painel da
-Cloudflare). A Fashion Kids usa Início, Homens, Mulheres, Sapatos e Ofertas.
+Cloudflare). A Fashion Kids usa Início, Homens, Mulheres, Calçados e Ofertas
+(o tópico era "Sapatos" até 18/12/2026; a Sandália passou de "Calçado" para
+"Calçados" no cadastro para cair nele).
 
 - Cada tópico filtra pela **categoria do produto com o mesmo nome**. Maiúscula
   e minúscula não importam; acento importa ("Calcado" não é "Calçado").
