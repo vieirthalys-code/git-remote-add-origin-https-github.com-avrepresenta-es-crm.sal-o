@@ -111,6 +111,58 @@ Do lado do banco quem atende é `crm_catalogo_pedidos_api`, com a ação
 mesmo jeito do 07 (arquivo `catalogo/09-pedidos-no-crm.sql`, e o `-desfazer`
 para voltar atrás).
 
+## Aviso de pedido no celular
+
+Dentro de **Pedidos do site** há o quadro **Aviso no celular**. Quem cuida da
+loja liga o aviso no próprio aparelho e, a cada pedido finalizado no site, o
+celular mostra uma notificação de aplicativo: "Pedido novo de Ana Souza",
+quantas peças, o total e as três primeiras peças com cor e tamanho (no
+Android, com a foto da primeira). Tocando, abre a página do pedido com as
+fotos. Não passa por e-mail nem por WhatsApp.
+
+Como ligar:
+
+- **Android (Chrome):** CRM, Produtos e serviços, **Pedidos do site**,
+  **Ligar o aviso neste aparelho**, **Permitir**. Depois **Mandar um aviso de
+  teste** para conferir.
+- **iPhone (iOS 16.4 ou mais novo):** o iPhone só deixa avisar se o CRM
+  estiver na tela de início. No Safari, abrir a página de produtos, tocar em
+  Compartilhar, **Adicionar à Tela de Início**. Abrir pelo ícone novo, entrar
+  de novo com o login (o ícone tem a própria memória) e seguir os mesmos
+  passos do Android.
+
+Cada aparelho liga o seu. **Desligar o aviso neste aparelho** tira só aquele.
+Se a pessoa bloqueou as notificações, o quadro explica onde liberar no
+navegador em vez de mostrar um botão que não funcionaria.
+
+Por dentro:
+
+- O banco guarda os aparelhos em `crm_catalogo_avisos`
+  (`catalogo/10-avisos-no-celular.sql`, e o `-desfazer`). Só o dono do banco lê
+  a tabela; o CRM liga, desliga e confere pela ação `avisos_*` da mesma porta
+  do 09, e o site só chama três funções.
+- Quem manda é o worker do catálogo (`av-catalogo-360`), com a chave guardada
+  no segredo `AVISO_CHAVE`. A mensagem vai cifrada para cada aparelho; o
+  serviço de entrega (Google, Apple, Mozilla, Microsoft) não lê. Cada pedido
+  avisa uma vez só, mesmo que o cliente aperte "Finalizar" de novo.
+- O worker `av-agenda-tema` serve o "aplicativo" do CRM e o botão de teste
+  (`aplicativo/rotas.js`, montado por `aplicativo/montar.mjs`):
+  `/av-avisos-sw.js`, `/av-avisos-app.webmanifest`, `/av-avisos-192.png`,
+  `/av-avisos-512.png`, `/av-avisos-180.png`, `/av-avisos-selo.png` e
+  `/av-avisos-teste`. Os nomes começam com `av-avisos-` de propósito:
+  `/av-app*` é do worker `av-downloads` e `/api/*` vai direto para o
+  servidor, sem passar por worker nenhum.
+- O botão de teste confere a sessão e o aparelho no próprio CRM e pede o
+  aviso ao worker do catálogo pelo elo `CATALOGO`, num endereço interno
+  (`avisos.interno`) que não existe na internet.
+- **Cache do celular.** O arquivo da página de produtos fica guardado no
+  navegador por 7 dias. Para quem abriu a página na semana ver o quadro novo
+  (e qualquer remendo futuro), a página de produtos passa a buscar o catálogo
+  em `/av-cat-precos.js?v=<VERSAO.ux>-r<impressão dos remendos>`: mudou um
+  remendo, muda o endereço. É o mesmo arquivo, servido pelo mesmo trecho do
+  worker. Se o arquivo base do `crmvendas-av-fix` mudar, aumentar
+  `VERSAO.ux` no `av-agenda-tema`.
+
 ## Como o arquivo é alterado
 
 O `av-fix-catalogo.js` (75 KB) **não é reescrito**. O worker `av-agenda-tema`
@@ -144,6 +196,9 @@ node verificar.mjs      # 33 conferências no navegador (a seção do cadastro)
 node edicao-rapida.mjs  # 57 conferências no navegador (os dois botões)
 node loja.mjs           # 57 conferências no navegador (a tela da loja)
 node pedidos.mjs        # 72 conferências no navegador (Pedidos do site)
+node avisos.mjs         # 49 conferências no navegador (o quadro do aviso)
+node aplicativo/montar.mjs       # monta o bloco do av-agenda-tema
+node aplicativo/teste-rotas.mjs  # 60 conferências das rotas do aviso
 node gerar.mjs          # escreve novo-trecho.txt e mostra a impressão digital
 ```
 
@@ -220,3 +275,32 @@ duas respondem `NAO_AUTORIZADO`. No site, `/ir/<empresa>/pedido/<código>` e
 `/ir/<empresa>/imagem/<produto>` da Fashion Kids responderam 302 para o
 endereço próprio da loja, e seguindo chegam na página do pedido (200) e na
 foto (200, `image/jpeg`). A tela não foi aberta logada no CRM de verdade.
+
+Em 18/12/2026, com o **aviso no celular** publicado, em três partes:
+
+- Banco: o 10 entrou pela execução 805445 do n8n. As cinco funções ficaram com
+  a mesma impressão do ensaio local, os três pedidos que já existiam foram
+  marcados como avisados (para ninguém receber aviso de pedido velho) e não há
+  aparelho ligado ainda. Com token errado, tudo responde `NAO_AUTORIZADO`.
+- Site: o worker do catálogo continuou servindo vitrine, sacola e pedido
+  (200), e o endereço interno do teste não responde de fora (404 pelo
+  endereço público, 403 forçando o nome `avisos.interno`).
+- CRM: o `av-agenda-tema` foi publicado três vezes no mesmo dia (versões 87,
+  88 e 89 no painel; a 86 é a de antes do aviso). A segunda trocou os nomes
+  `/av-app*` e `/api/avisos-teste`, que caíam em outro worker e no servidor; a
+  terceira pôs a versão no endereço do catálogo. No ar: os seis arquivos do
+  aplicativo iguais byte a byte aos do repositório, `/av-avisos-teste` sem
+  login responde 401, de outro site 403, GET 405; a página de produtos tem o
+  manifesto e o ícone do iPhone uma vez só e carrega
+  `/av-cat-precos.js?v=20261213-cat5-rg9wv2`, que é byte a byte o arquivo
+  remendado que passou em 33 + 57 + 57 + 72 + 49 conferências. O
+  `/av-app.webmanifest` do `av-downloads` continuou igual.
+- Falta a prova final, que só o aparelho da Flávia dá: ligar o aviso e tocar
+  em **Mandar um aviso de teste**. O navegador sem tela usado nos testes
+  sempre nega permissão de notificação.
+
+Para desfazer: reimplantar a versão 86 do `av-agenda-tema` pelo painel da
+Cloudflare (ou tirar o bloco de `rotas.js`, as duas linhas que chamam
+`avAvisosRota` e `avAvisosCabeca` e o elo `CATALOGO`), voltar o worker do
+catálogo para a versão anterior (`d246fd5a…`) e rodar
+`catalogo/10-avisos-no-celular-desfazer.sql`.

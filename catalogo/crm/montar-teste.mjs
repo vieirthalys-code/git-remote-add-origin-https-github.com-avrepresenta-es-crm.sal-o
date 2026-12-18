@@ -49,7 +49,17 @@ window.__pedidos = [
   { codigo:"h-u1J5-HZT_vB2Zj", criado_em:"2026-12-10T19:22:00.000Z", total:"0", pecas:1,
     itens:[ { produto_id:null, nome:"Peça <b>apagada</b>", cor:"", tamanho:"", quantidade:1, subtotal:"0" } ] }
 ];
+/* Aviso no celular: a lista de aparelhos fica aqui; window.__avisos.teste
+   escolhe a resposta do teste ("ok", "ESPERE", "APARELHO_SUMIU"...), e
+   window.__avisos.outros soma aparelhos de outras pessoas. */
+window.__avisos = { lista: [], teste: "ok", outros: 0, erro: "" };
+window.__testesDeAviso = [];
 window.fetch = async (url, opt) => {
+  if (String(url).indexOf("/av-avisos-teste") >= 0) {
+    window.__testesDeAviso.push({ url: String(url), corpo: JSON.parse(opt.body), headers: opt.headers || {} });
+    const t = window.__avisos.teste;
+    return responder(t === "ok" ? { ok:true } : { ok:false, erro:t });
+  }
   const corpo = JSON.parse(opt.body);
   window.__envios.push(corpo);
   if (corpo.acao === "catalogo_publico" || corpo.acao === "listar")
@@ -69,6 +79,14 @@ window.fetch = async (url, opt) => {
     return responder({ ok:true, existe:true, pode_editar:true,
       mensagem: antes ? "Ajustes da loja salvos." : "Loja criada no site.",
       loja: LOJA, whatsapp: "5511999999999" });
+  }
+  if (corpo.acao === "avisos_estado" || corpo.acao === "avisos_ligar" || corpo.acao === "avisos_desligar") {
+    if (window.__avisos.erro) return responder({ ok:false, erro:window.__avisos.erro });
+    const ponto = corpo.acao === "avisos_ligar" ? corpo.inscricao.endpoint : corpo.endpoint;
+    if (corpo.acao !== "avisos_estado") window.__avisos.lista = window.__avisos.lista.filter((e) => e !== ponto);
+    if (corpo.acao === "avisos_ligar") window.__avisos.lista.push(ponto);
+    return responder({ ok:true, aparelhos: window.__avisos.lista.length + window.__avisos.outros,
+      este_aparelho: Boolean(ponto) && window.__avisos.lista.includes(ponto) });
   }
   if (corpo.acao === "pedidos_listar") {
     if (PEDIDOS_MODO === "erro")

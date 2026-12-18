@@ -1,4 +1,4 @@
-/* Conversa com o banco. O site só enxerga quatro funções, e nenhuma tabela.
+/* Conversa com o banco. O site só enxerga funções, nenhuma tabela.
    Quem decide preço, promoção e estoque é sempre o banco, nunca o navegador. */
 
 import postgres from "postgres";
@@ -39,5 +39,24 @@ export async function registrarIntencao(sql, slug, itens, cliente) {
    não devolve nada. */
 export async function lerPedido(sql, slug, codigo) {
   const linhas = await sql`SELECT public.crm_catalogo_pedido_publico(${slug}, ${codigo}) AS r`;
+  return linhas[0] && linhas[0].r;
+}
+
+/* Os aparelhos que recebem o aviso de um pedido novo. O banco marca o pedido
+   como avisado na mesma hora, então só a primeira chamada devolve aparelhos. */
+export async function avisosDoPedido(sql, slug, codigo) {
+  const linhas = await sql`SELECT public.crm_catalogo_avisos_do_pedido(${slug}, ${codigo}) AS r`;
+  return linhas[0] && linhas[0].r;
+}
+
+/* O aviso de teste pedido no CRM; o banco segura um a cada 20 segundos. */
+export async function avisoTeste(sql, endpoint) {
+  const linhas = await sql`SELECT public.crm_catalogo_aviso_teste(${endpoint}) AS r`;
+  return linhas[0] && linhas[0].r;
+}
+
+/* Aparelhos que o serviço de entrega disse que não existem mais. */
+export async function avisosSumiram(sql, enderecos) {
+  const linhas = await sql`SELECT public.crm_catalogo_avisos_sumiram(ARRAY(SELECT jsonb_array_elements_text(${sql.json(enderecos)}))) AS r`;
   return linhas[0] && linhas[0].r;
 }

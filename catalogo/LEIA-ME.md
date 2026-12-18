@@ -146,8 +146,9 @@ comeca com um "Como rodar" dizendo quais portas subir e com quais variaveis.
 | `menu.mjs` | 20 | menu fixo (Início, Homens, Mulheres, Sapatos, Ofertas), tópico vazio, endereço próprio na raiz |
 | `botoes-e-interface.mjs` | 46 | todos os botões da sacola em peça com cor e tamanho, confirmação, aviso com Desfazer, esqueleto, sacola vazia |
 | `pedido.mjs` | 46 | a mensagem do WhatsApp (uma peça por bloco, total, link das fotos) e a página com as fotos: itens, ficha, total, celular, link repetido, link errado |
+| `aviso.mjs` | 35 | o aviso no celular: mensagem cifrada que o aparelho abre, assinatura da AV, um aviso por pedido, aparelho que sumiu sai da lista, teste só pelo endereço interno |
 
-São 277 ao todo. Sem rolagem na horizontal no computador nem no celular, sem
+São 312 ao todo. Sem rolagem na horizontal no computador nem no celular, sem
 erro de JavaScript, sacola sempre reconferida no servidor, pedido repetido não
 vira dois, e isolamento entre lojas testado nos dois sentidos.
 
@@ -282,6 +283,16 @@ WhatsApp.
 
 Para desfazer o banco: `08-pedido-com-fotos-desfazer.sql` (os links já
 enviados deixam de abrir; os pedidos e as peças ficam).
+
+### Aviso no celular da loja
+
+Além da mensagem no WhatsApp, o pedido novo pode chegar como notificação de
+aplicativo no celular de quem cuida da loja. O aparelho é ligado no CRM, em
+**Pedidos do site** (passo a passo e detalhes em `catalogo/crm/LEIA-ME.md`).
+Aqui no site fica só o envio: depois de gravar o pedido, o worker pega os
+aparelhos daquela empresa (`10-avisos-no-celular.sql`), cifra o aviso para
+cada um com a chave do segredo `AVISO_CHAVE` e manda. Se o envio falhar, o
+pedido não sente: o cliente segue para o WhatsApp do mesmo jeito.
 
 ## Sistema de interface
 

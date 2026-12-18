@@ -3,7 +3,8 @@
    navegador: /nome-da-loja, ou o domínio próprio quando a loja tiver um.
    Aqui não existe login de cliente, não existe pagamento e não existe n8n. */
 
-import { abrir, vitrine, conferirSacola, registrarIntencao, lerPedido } from "./banco.js";
+import { abrir, vitrine, conferirSacola, registrarIntencao, lerPedido, avisosDoPedido, avisoTeste, avisosSumiram } from "./banco.js";
+import { mandar, sumiu, avisoDoPedido, AVISO_DE_TESTE, enderecoOk } from "./avisos.js";
 import { paginaLoja, paginaProduto, paginaSacola, paginaPedido, paginaAviso, blocoVitrine, escapar, dinheiro, VERSAO } from "./paginas.js";
 import { ESTILO } from "./estilo.js";
 import { NAVEGADOR } from "./navegador.js";
@@ -198,6 +199,47 @@ async function imagemDaLoja(sql, slug, qual) {
   return decodificarImagem(qual === "banner" ? r.loja.banner : r.loja.logo);
 }
 
+/* Avisa os aparelhos da loja que um pedido novo chegou. Roda depois da
+   resposta ao cliente, entao uma demora aqui nunca segura o WhatsApp dele. */
+async function avisarLoja(sql, env, slug, resposta, cliente, enderecos) {
+  const quem = await avisosDoPedido(sql, slug, resposta.codigo);
+  if (!quem || !quem.ok || !quem.enviar || !Array.isArray(quem.aparelhos)) return;
+  const aviso = avisoDoPedido(resposta, cliente, enderecos);
+  const lista = quem.aparelhos.slice(0, 10);
+  const deram = await Promise.all(lista.map((a) => mandar(env, a, aviso).catch(() => ({ status: 0 }))));
+  const foram = lista.filter((a, i) => sumiu(deram[i].status)).map((a) => a.endpoint);
+  if (foram.length) await avisosSumiram(sql, foram);
+  console.log("aviso do pedido:", deram.map((d) => d.status).join(","));
+}
+
+/* O teste que a pessoa pede no CRM. So chega aqui pelo service binding do
+   CRM: o endereco avisos.interno nao existe na internet. */
+async function testeDeAviso(request, env, ctx) {
+  const corpo = await lerCorpo(request);
+  const endpoint = String((corpo && corpo.endpoint) || "");
+  if (!enderecoOk(endpoint)) return json({ ok: false, erro: "APARELHO_DESLIGADO" });
+  if (!env.AVISO_CHAVE) return json({ ok: false, erro: "AVISOS_DESLIGADOS" }, 503);
+  const sql = abrir(env);
+  if (!sql) return json({ ok: false, erro: "SEM_BANCO" }, 503);
+  try {
+    const t = await avisoTeste(sql, endpoint);
+    if (!t || !t.ok) return json({ ok: false, erro: (t && t.erro) || "SEM_BANCO" });
+    const r = await mandar(env, t, AVISO_DE_TESTE, { ttl: 600 });
+    if (sumiu(r.status)) {
+      await avisosSumiram(sql, [endpoint]);
+      return json({ ok: false, erro: "APARELHO_SUMIU" });
+    }
+    if (r.status >= 200 && r.status < 300) return json({ ok: true });
+    console.log("aviso de teste recusado:", r.status, r.erro || "");
+    return json({ ok: false, erro: "ENTREGA_RECUSADA", status: r.status });
+  } catch (e) {
+    console.log("falha no aviso de teste:", String(e && e.message || e));
+    return json({ ok: false, erro: "SEM_BANCO" }, 503);
+  } finally {
+    try { ctx.waitUntil(sql.end({ timeout: 5 }).catch(() => {})); } catch (e) {}
+  }
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -231,6 +273,11 @@ export default {
           "x-content-type-options": "nosniff"
         }
       });
+    }
+
+    if (url.hostname === "avisos.interno") {
+      if (url.pathname !== "/teste" || metodo !== "POST") return json({ ok: false }, 404);
+      return testeDeAviso(request, env, ctx);
     }
 
     const dominios = lerMapa(env.DOMINIOS_DAS_LOJAS);
@@ -393,13 +440,22 @@ export default {
           cliente.chave = Array.from(new Uint8Array(impressao)).slice(0, 20)
             .map((b) => b.toString(16).padStart(2, "0")).join("");
           const r = await registrarIntencao(sql, slug, itens, cliente);
-          fecha();
+          const numero = String((r && r.ok && r.loja && r.loja.whatsapp) || "").replace(/\D/g, "");
+          const link = r && r.ok && CODIGO_VALIDO.test(String(r.codigo || "")) ? url.origin + base + "/pedido/" + r.codigo : "";
+          /* Pedido novo de verdade: avisa o celular da loja, sem esperar. */
+          if (numero && link && env.AVISO_CHAVE) {
+            const enderecos = { loja: url.origin + base, pedido: link };
+            ctx.waitUntil(avisarLoja(sql, env, slug, r, cliente, enderecos)
+              .catch((e) => console.log("falha no aviso do pedido:", String(e && e.message || e)))
+              .then(() => sql.end({ timeout: 5 }))
+              .catch(() => {}));
+          } else {
+            fecha();
+          }
           if (!r || !r.ok) {
             return json({ ok: false, mensagem: "Alguns itens mudaram. Dê uma conferida na sacola." }, 409);
           }
-          const numero = String((r.loja && r.loja.whatsapp) || "").replace(/\D/g, "");
           if (!numero) return json({ ok: false, mensagem: "Esta loja ainda não está recebendo pedidos por aqui. Tente de novo mais tarde." }, 409);
-          const link = CODIGO_VALIDO.test(String(r.codigo || "")) ? url.origin + base + "/pedido/" + r.codigo : "";
           const texto = mensagemDoPedido(r, cliente, link);
           return json({ ok: true, url_whatsapp: `https://wa.me/${numero}?text=${encodeURIComponent(texto)}` });
         }

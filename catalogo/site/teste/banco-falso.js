@@ -130,3 +130,32 @@ export async function lerPedido(_sql, slug, codigo) {
     }
   };
 }
+
+/* Aviso no celular: os aparelhos vem do teste (globalThis.AVISOS_DE_TESTE), e
+   cada pedido avisa uma vez so, como no banco. */
+/* Fica em globalThis porque o worker de teste leva uma copia propria deste
+   arquivo; assim o teste enxerga o mesmo estado. */
+export const avisos = globalThis.AVISOS_FALSOS ||
+  (globalThis.AVISOS_FALSOS = { avisados: new Set(), sumiram: [], testes: new Map() });
+
+export async function avisosDoPedido(_sql, slug, codigo) {
+  if (slug !== LOJA.slug) return { ok: false, erro: "LOJA_NAO_ENCONTRADA" };
+  if (avisos.avisados.has(codigo)) return { ok: true, enviar: false };
+  avisos.avisados.add(codigo);
+  const lista = (globalThis.AVISOS_DE_TESTE || []).filter((a) => !avisos.sumiram.includes(a.endpoint));
+  return { ok: true, enviar: lista.length > 0, aparelhos: lista };
+}
+
+export async function avisoTeste(_sql, endpoint) {
+  const a = (globalThis.AVISOS_DE_TESTE || []).find((x) => x.endpoint === endpoint && !avisos.sumiram.includes(x.endpoint));
+  if (!a) return { ok: false, erro: "APARELHO_DESLIGADO" };
+  const antes = avisos.testes.get(endpoint) || 0;
+  if (Date.now() - antes < 20000) return { ok: false, erro: "ESPERE" };
+  avisos.testes.set(endpoint, Date.now());
+  return { ok: true, endpoint, p256dh: a.p256dh, auth: a.auth };
+}
+
+export async function avisosSumiram(_sql, enderecos) {
+  avisos.sumiram.push(...enderecos);
+  return enderecos.length;
+}
