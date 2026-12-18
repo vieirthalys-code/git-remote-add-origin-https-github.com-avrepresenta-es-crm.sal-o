@@ -50,6 +50,14 @@ const tinta = await p.evaluate(() => {
   return b ? getComputedStyle(b).backgroundColor : "sem bolinha";
 });
 marcar("a bolinha da cor aparece pintada", tinta === "rgb(96, 165, 250)", tinta);
+await p.click('[data-grupo="cor"] .opcao[data-valor="Azul"]');
+await espera(300);
+const escolhida = await p.evaluate(() => {
+  const o = document.querySelector('.opcao[data-valor="Azul"]');
+  return { fundo: getComputedStyle(o).backgroundColor, anel: getComputedStyle(o.querySelector(".bolinha")).boxShadow };
+});
+marcar("a opcao escolhida fica preta e a bolinha ganha anel claro", escolhida.fundo === "rgb(32, 32, 30)" && /255, 255, 255/.test(escolhida.anel), JSON.stringify(escolhida));
+await p.click('[data-grupo="cor"] .opcao[data-valor="Azul"]');
 const menosNoUm = await p.evaluate(() => document.querySelector("[data-menos]").disabled);
 marcar("no produto, o menos fica apagado na quantidade 1", menosNoUm === true, String(menosNoUm));
 await p.click("[data-mais]");

@@ -144,9 +144,9 @@ comeca com um "Como rodar" dizendo quais portas subir e com quais variaveis.
 | `cartoes.mjs` | 18 | moldura de cada peça na vitrine, cartão inteiro clicável, teclado |
 | `rodape.mjs` | 22 | rodapé de quatro colunas no computador, tablet, celular e loja sem WhatsApp |
 | `menu.mjs` | 20 | menu fixo (Início, Homens, Mulheres, Sapatos, Ofertas), tópico vazio, endereço próprio na raiz |
-| `botoes-e-interface.mjs` | 45 | todos os botões da sacola em peça com cor e tamanho, confirmação, aviso com Desfazer, esqueleto, sacola vazia |
+| `botoes-e-interface.mjs` | 46 | todos os botões da sacola em peça com cor e tamanho, confirmação, aviso com Desfazer, esqueleto, sacola vazia |
 
-São 223 ao todo. Sem rolagem na horizontal no computador nem no celular, sem
+São 224 ao todo. Sem rolagem na horizontal no computador nem no celular, sem
 erro de JavaScript, sacola sempre reconferida no servidor, pedido repetido não
 vira dois, e isolamento entre lojas testado nos dois sentidos.
 
@@ -242,8 +242,9 @@ Cinco peças, as mesmas em todas as telas:
    peças" e atalhos para os tópicos. Vitrine sem resultado oferece "Ver todas
    as peças"; sem internet, "Tentar de novo".
 
-A opção escolhida (cor, tamanho) fica em bege (`--escolhido`) com contorno
-escuro, em vez de preto: a bolinha da cor continua visível.
+A opção escolhida (cor, tamanho) fica preta. A bolinha da cor ganha um anel
+claro quando está marcada; sem ele, "Preto" sumia dentro do botão preto. Um
+bege foi testado no ar em 17/12/2026 e voltou para o preto a pedido.
 
 ## Detalhes que já travaram a compra
 

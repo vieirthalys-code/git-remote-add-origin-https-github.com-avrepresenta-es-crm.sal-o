@@ -16,7 +16,6 @@ export const ESTILO = `
   --aviso:#d4edfb;
   --aviso-tinta:#1f3746;
   --foco:#2b6e93;
-  --escolhido:#efe6d6;
   --largura:104rem;
   --respiro:clamp(1rem,3.5vw,4.5rem);
   --entre-blocos:clamp(1.1rem,2.8vw,3rem);
@@ -252,9 +251,10 @@ button,input,select,textarea{font:inherit;color:inherit}
   background:var(--papel);border-radius:var(--raio);cursor:pointer;display:inline-flex;align-items:center;gap:.5rem
 }
 .opcao:hover:not(:disabled){border-color:var(--tinta)}
-/* a opcao escolhida fica em bege com contorno firme, em vez de preto: a
-   bolinha da cor continua aparecendo e a letra escura segue facil de ler */
-.opcao[aria-pressed="true"]{background:var(--escolhido);color:var(--tinta);border-color:var(--tinta);box-shadow:inset 0 0 0 1px var(--tinta);font-weight:500}
+.opcao[aria-pressed="true"]{background:var(--tinta);color:var(--papel);border-color:var(--tinta)}
+/* no botao preto, a bolinha ganha um anel claro: sem ele, "Preto" e
+   "Azul-marinho" sumiam dentro do botao escolhido */
+.opcao[aria-pressed="true"] .bolinha{border-color:var(--papel);box-shadow:0 0 0 1px var(--papel)}
 .opcao:disabled{opacity:.45;cursor:not-allowed;text-decoration:line-through}
 .bolinha{width:1rem;height:1rem;border-radius:999px;border:1px solid rgba(0,0,0,.25);flex:none}
 .quantidade{display:inline-flex;align-items:center;border:1px solid var(--linha-controle);border-radius:var(--raio);overflow:hidden}
