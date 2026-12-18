@@ -174,7 +174,11 @@ quando toca em Azul:
    Foto que serve para qualquer cor fica em **Todas as cores** (é o padrão).
 4. **Salvar.**
 
-O campo só aparece em produto com duas cores ou mais (em serviço, nunca).
+O campo só aparece em produto com duas cores diferentes ou mais (em serviço,
+nunca). Com uma cor só (por exemplo, duas linhas "Azul" de tamanhos
+diferentes), no lugar do campo aparece o recado do que falta: cadastrar pelo
+menos duas cores diferentes. Produto sem cor nenhuma, como um batom, fica sem
+recado.
 Apagar uma foto leva a marcação junto, e se uma cor sair das variações, a
 foto marcada com ela volta a valer para todas. A promoção rápida e a
 importação guardam a marcação que já estava.
@@ -223,7 +227,7 @@ node edicao-rapida.mjs  # 57 conferências no navegador (os dois botões)
 node loja.mjs           # 57 conferências no navegador (a tela da loja)
 node pedidos.mjs        # 72 conferências no navegador (Pedidos do site)
 node avisos.mjs         # 49 conferências no navegador (o quadro do aviso)
-node fotos-cor.mjs      # 39 conferências no navegador (foto de cada cor)
+node fotos-cor.mjs      # 42 conferências no navegador (foto de cada cor)
 node aplicativo/montar.mjs       # monta o bloco do av-agenda-tema
 node aplicativo/teste-rotas.mjs  # 60 conferências das rotas do aviso
 node gerar.mjs          # escreve novo-trecho.txt e mostra a impressão digital
@@ -356,3 +360,11 @@ Para desfazer: reimplantar a versão 89 do `av-agenda-tema` e a 28 do
 `av-catalogo-360` pelo painel da Cloudflare, e rodar
 `catalogo/11-fotos-da-cor-desfazer.sql`. A marcação já feita fica guardada no
 cadastro.
+
+Ainda em 18/12/2026, a Sandália da Fashion Kids aberta com duas linhas
+"Azul" não mostrava nada, e parecia que a função não estava lá. Entrou o
+recado de "duas cores diferentes" (versão 91 do `av-agenda-tema`, só a lista
+de remendos trocada). A página de produtos passou a buscar
+`/av-cat-precos.js?v=20261213-cat5-r1f3248g`, byte a byte o arquivo testado
+(`e27cb8a8…`): 33 + 57 + 57 + 72 + 49 + 42, mais as 60 das rotas. Para
+desfazer só o recado, reimplantar a versão 90.

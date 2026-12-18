@@ -1459,14 +1459,20 @@ const AJUDANTES = `
                 escapeHTML(c) + "</option>").join("");
             sel.classList.toggle("av-marcada", Boolean(sel.value));
         });
+        /* Com duas cores ou mais, explica o campo. Com uma so, diz o que falta,
+           para ninguem achar que a funcao nao esta la. Produto sem cor
+           nenhuma (um batom) e servico ficam sem recado. */
+        const texto = !itens.length || !cores.length ? "" : mostrar
+            ? 'No site, quando o cliente toca numa cor, aparece a foto marcada com ela. Foto em "Todas as cores" serve para qualquer cor.'
+            : 'Para mostrar uma foto para cada cor no site, cadastre pelo menos duas cores diferentes em "Cores e tamanhos" (por exemplo, Azul e Preto). Aí aparece, embaixo de cada foto, "Esta foto é da cor:".';
         let dica = grade.querySelector(".av-cor-foto-dica");
-        if (mostrar && itens.length) {
+        if (texto) {
             if (!dica) {
                 dica = document.createElement("p");
                 dica.className = "av-cor-foto-dica";
                 grade.appendChild(dica);
             }
-            dica.textContent = 'No site, quando o cliente toca numa cor, aparece a foto marcada com ela. Foto em "Todas as cores" serve para qualquer cor.';
+            dica.textContent = texto;
         } else if (dica) {
             dica.remove();
         }

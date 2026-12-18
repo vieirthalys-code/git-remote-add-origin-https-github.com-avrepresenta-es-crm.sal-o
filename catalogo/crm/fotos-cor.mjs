@@ -1,6 +1,6 @@
 /* Confere o "Esta foto é da cor:" embaixo de cada foto do cadastro: a marca
    que ja estava gravada aparece, a escolha vai junto ao salvar, a cor segue a
-   foto quando outra e apagada, some quando o produto nao tem duas cores, e
+   foto quando outra e apagada, some quando o produto nao tem duas cores (com uma so, fica o recado do que falta), e
    ninguem que salva por outro caminho (promocao rapida, importacao) apaga a
    marcacao. Tambem a lista "Pedidos do site" pedindo a foto da cor.
 
@@ -121,7 +121,21 @@ await editar("p3");
 await pag.locator('#variant-list [data-remove-variant="0"]').click();
 await pag.waitForTimeout(150);
 e = await estado();
-vale("com uma cor só, o campo some (não tem o que escolher)", e.valores.every((v) => v === null) && !e.dica, e);
+/* sobraram Preto 33 e Preto 34: duas linhas, uma cor so (como Azul 36 e Azul 34) */
+vale("com uma cor só (duas linhas Preto), o campo some", e.valores.every((v) => v === null), e);
+vale("e no lugar fica o recado do que falta: duas cores diferentes", /pelo menos duas cores diferentes/.test(e.dica) && !/aparece a foto marcada/.test(e.dica), e.dica);
+await corInputs.nth(1).fill("Azul");
+await corInputs.nth(1).dispatchEvent("input");
+await pag.waitForTimeout(150);
+e = await estado();
+vale("escrevendo Azul numa delas, os campos aparecem embaixo de cada foto", e.valores.length === 3 && e.valores.every((v) => v !== null) && /aparece a foto marcada/.test(e.dica), e);
+/* produto com fotos e sem cor nenhuma (um batom): nem campo, nem recado */
+await pag.locator('#variant-list [data-remove-variant="0"]').click();
+await pag.waitForTimeout(100);
+await pag.locator('#variant-list [data-remove-variant="0"]').click();
+await pag.waitForTimeout(150);
+e = await estado();
+vale("com fotos e sem cor nenhuma, não aparece campo nem recado", e.fotos === 3 && e.valores.every((v) => v === null) && !e.dica, e);
 await pag.locator("#btn-cancel").click();
 await editar("p3");
 await pag.locator("#product-type").selectOption("Serviço");
