@@ -38,6 +38,30 @@ function urlFoto(base, produtoId, indice) {
   return `${base}/imagem/${produtoId}/${indice}`;
 }
 
+/* Foto de cada cor. No CRM a loja marca "esta foto é da cor Preto"; o banco
+   devolve fotos_cor, uma lista do mesmo tamanho das fotos, com a cor de cada
+   uma ("" quando a foto vale para todas). A mesma conta existe no navegador
+   (navegador.js), e as duas precisam dar o mesmo resultado. */
+export function chaveDaCor(cor) {
+  return String(cor == null ? "" : cor).trim().slice(0, 50).toLowerCase();
+}
+
+export function indiceDaCor(fotosCor, total, cor) {
+  const n = Math.max(0, Number(total) || 0);
+  const marcas = Array.isArray(fotosCor) ? fotosCor : [];
+  const quero = chaveDaCor(cor);
+  if (!quero || !n) return 0;
+  for (let i = 0; i < n; i++) if (chaveDaCor(marcas[i]) === quero) return i;
+  for (let i = 0; i < n; i++) if (!chaveDaCor(marcas[i])) return i;
+  return 0;
+}
+
+/* Endereço da foto da cor escolhida. Sem cor, a primeira foto, como sempre. */
+export function urlFotoDaCor(base, produtoId, cor) {
+  const c = chaveDaCor(cor);
+  return c ? `${base}/imagem/${produtoId}/cor/${encodeURIComponent(c)}` : urlFoto(base, produtoId, 0);
+}
+
 function cabecalhoDaLoja(loja, base, titulo, descricao, canonica, imagemSocial, foraDaBusca) {
   const corDestaque = (loja && loja.cores && loja.cores.destaque) || "#2b6e93";
   const corFundo = (loja && loja.cores && loja.cores.fundo) || "#f6f5f2";
@@ -394,7 +418,7 @@ export function paginaProduto(dados) {
     ? `<div class="galeria">
         <div class="principal"><img src="${urlFoto(base, p.id, 0)}" alt="${escapar(p.nome)}" width="800" height="1000" data-foto-principal decoding="async"></div>
         ${p.imagens.length > 1 ? `<ul class="miniaturas">${p.imagens.map((_, i) =>
-          `<li><button type="button" data-ver-foto="${i}" aria-current="${i === 0 ? "true" : "false"}"><img src="${urlFoto(base, p.id, i)}" alt="Foto ${i + 1} de ${escapar(p.nome)}" width="68" height="68" loading="lazy" decoding="async"></button></li>`).join("")}</ul>` : ""}
+          `<li><button type="button" data-ver-foto="${i}" data-cor-da-foto="${escapar(chaveDaCor((p.fotos_cor || [])[i]))}" aria-current="${i === 0 ? "true" : "false"}"><img src="${urlFoto(base, p.id, i)}" alt="Foto ${i + 1} de ${escapar(p.nome)}" width="68" height="68" loading="lazy" decoding="async"></button></li>`).join("")}</ul>` : ""}
        </div>`
     : `<div class="galeria"><div class="principal"><span class="sem-foto">Foto em breve</span></div></div>`;
 
@@ -466,7 +490,9 @@ export function paginaProduto(dados) {
     carrinho(base) +
     `<script type="application/ld+json">${JSON.stringify(produtoJson).replace(/</g, "\\u003c")}</script>` +
     fim({ pagina: "produto", loja: { slug: loja.slug, titulo: loja.titulo, whatsapp: loja.whatsapp }, base,
-      produto: { id: p.id, nome: p.nome, variacoes: p.variacoes || [] } });
+      produto: { id: p.id, nome: p.nome, variacoes: p.variacoes || [],
+        fotos: (p.imagens || []).length,
+        fotos_cor: (p.imagens || []).map((_, i) => chaveDaCor((p.fotos_cor || [])[i])) } });
 }
 
 export function paginaSacola(dados) {
@@ -540,7 +566,7 @@ function itemDoPedido(i, base) {
   const unitario = Number(i.preco_unitario) || 0;
   const subtotal = Number(i.subtotal) || 0;
   const foto = i.tem_foto
-    ? `<img src="${escapar(urlFoto(base, i.produto_id, 0))}" alt="${nome}" loading="lazy" decoding="async">`
+    ? `<img src="${escapar(urlFotoDaCor(base, i.produto_id, i.cor))}" alt="${nome}" loading="lazy" decoding="async">`
     : `<span class="sem-foto">${ICONE_SACOLA_GRANDE}<span>Sem foto</span></span>`;
   const moldura = i.no_catalogo
     ? `<a class="pedido-foto" href="${escapar(base)}/produto/${escapar(i.produto_id)}" aria-label="Ver ${nome} no catálogo">${foto}</a>`
@@ -577,7 +603,7 @@ export function paginaPedido(dados) {
   }).join(" · ") + (itens.length > 3 ? ` e mais ${itens.length - 3}` : "");
   const descricao = (resumoCurto + (total > 0 ? `. Total ${dinheiro(total)}` : "")).slice(0, 190);
   const comFoto = itens.find((i) => i.tem_foto);
-  const imagemSocial = comFoto ? origem + urlFoto(base, comFoto.produto_id, 0) : "";
+  const imagemSocial = comFoto ? origem + urlFotoDaCor(base, comFoto.produto_id, comFoto.cor) : "";
 
   return cabecalhoDaLoja(loja, base, titulo, descricao, canonica, imagemSocial, true) +
     `<header class="topo topo-pedido">

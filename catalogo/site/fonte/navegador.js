@@ -60,6 +60,17 @@ export const NAVEGADOR = `
       .replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   }
 
+  /* Foto de cada cor. A mesma conta de paginas.js (chaveDaCor e indiceDaCor):
+     a primeira foto marcada com a cor; se nenhuma tem a cor, a primeira foto
+     sem cor marcada (vale para todas); se nao houver, a primeira. */
+  function chaveDaCor(c) {
+    return String(c == null ? "" : c).trim().slice(0, 50).toLowerCase();
+  }
+  function fotoDaCor(produtoId, cor) {
+    var c = chaveDaCor(cor);
+    return BASE + "/imagem/" + produtoId + (c ? "/cor/" + encodeURIComponent(c) : "/0");
+  }
+
   /* ---------- aviso rapido (toast) ----------
      Um recado curto no pe da tela que some sozinho. Para de contar enquanto
      o mouse ou o foco estao nele, e pode trazer um botao (Desfazer, Ver
@@ -301,16 +312,43 @@ export const NAVEGADOR = `
     var P = DADOS.produto;
     var escolhido = { cor: "", tamanho: "" };
 
-    Array.prototype.forEach.call(document.querySelectorAll("[data-ver-foto]"), function (b) {
-      b.addEventListener("click", function () {
-        var i = b.getAttribute("data-ver-foto");
-        var principal = document.querySelector("[data-foto-principal]");
-        if (principal) principal.src = BASE + "/imagem/" + P.id + "/" + i;
-        Array.prototype.forEach.call(document.querySelectorAll("[data-ver-foto]"), function (o) {
-          o.setAttribute("aria-current", o === b ? "true" : "false");
-        });
+    var miniaturas = Array.prototype.slice.call(document.querySelectorAll("[data-ver-foto]"));
+    function verFoto(i) {
+      var principal = document.querySelector("[data-foto-principal]");
+      if (principal) principal.src = BASE + "/imagem/" + P.id + "/" + i;
+      miniaturas.forEach(function (o) {
+        o.setAttribute("aria-current", o.getAttribute("data-ver-foto") === String(i) ? "true" : "false");
       });
+    }
+    miniaturas.forEach(function (b) {
+      b.addEventListener("click", function () { verFoto(b.getAttribute("data-ver-foto")); });
     });
+
+    /* Ao tocar numa cor, a foto grande vira a foto daquela cor e as
+       miniaturas de outras cores saem da fila. Fotos sem cor marcada valem
+       para todas. Se a loja nao marcou nenhuma foto, nada muda. */
+    var coresDasFotos = (P.fotos_cor || []).map(chaveDaCor);
+    var temFotoMarcada = coresDasFotos.some(function (c) { return !!c; });
+    function indiceDaCor(cor) {
+      var quero = chaveDaCor(cor), n = Number(P.fotos) || coresDasFotos.length, i;
+      if (!quero || !n) return 0;
+      for (i = 0; i < n; i++) if (coresDasFotos[i] === quero) return i;
+      for (i = 0; i < n; i++) if (!coresDasFotos[i]) return i;
+      return 0;
+    }
+    function fotosDaCorEscolhida() {
+      if (!temFotoMarcada) return;
+      var quero = chaveDaCor(escolhido.cor), vistas = 0;
+      miniaturas.forEach(function (b) {
+        var cor = b.getAttribute("data-cor-da-foto") || "";
+        var mostra = !quero || !cor || cor === quero;
+        if (b.parentNode) b.parentNode.hidden = !mostra;
+        if (mostra) vistas++;
+      });
+      var fila = document.querySelector(".miniaturas");
+      if (fila) fila.hidden = vistas < 2;
+      verFoto(indiceDaCor(escolhido.cor));
+    }
 
     function variacaoEscolhida() {
       if (!P.variacoes || !P.variacoes.length) return null;
@@ -347,6 +385,7 @@ export const NAVEGADOR = `
             o.setAttribute("aria-pressed", o.getAttribute("data-valor") === escolhido[qual] ? "true" : "false");
           });
           ajustarDisponiveis();
+          if (qual === "cor") fotosDaCorEscolhida();
           recado("");
         });
       });
@@ -413,7 +452,7 @@ export const NAVEGADOR = `
       lista.innerHTML = itens.map(function (i) {
         var detalhe = esc([i.cor, i.tamanho].filter(Boolean).join(" · "));
         var foto = i.tem_foto
-          ? '<img src="' + BASE + "/imagem/" + i.produto_id + '/0" alt="" width="80" height="100" loading="lazy" decoding="async">'
+          ? '<img src="' + esc(fotoDaCor(i.produto_id, i.cor)) + '" alt="" width="80" height="100" loading="lazy" decoding="async">'
           : "";
         /* produto e variacao em atributos separados: a variacao "preto|32"
            ja tem barra dentro, e juntar tudo com barra perdia a peca */

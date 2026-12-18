@@ -7,7 +7,7 @@
    servico de entrega saber de quem vem. A chave privada fica so no segredo
    AVISO_CHAVE do Cloudflare. */
 
-import { dinheiro } from "./paginas.js";
+import { dinheiro, chaveDaCor } from "./paginas.js";
 
 const ENDERECO_OK = /^https:\/\/(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|web\.push\.apple\.com|[a-z0-9-]+\.push\.apple\.com|[a-z0-9-]+\.notify\.windows\.com)\//;
 const QUEM_MANDA = "https://catalogo.avtecnologias.com.br";
@@ -168,7 +168,12 @@ export function avisoDoPedido(r, cliente, enderecos) {
     link: enderecos.pedido,
     marca: "pedido-" + String((r && r.codigo) || "").slice(0, 32)
   };
-  if (comFoto) aviso.imagem = enderecos.loja + "/imagem/" + String(comFoto.produto_id).toLowerCase() + "/0";
+  if (comFoto) {
+    /* a foto da cor que o cliente escolheu, quando a loja marcou uma */
+    const cor = chaveDaCor(comFoto.cor);
+    aviso.imagem = enderecos.loja + "/imagem/" + String(comFoto.produto_id).toLowerCase() +
+      (cor ? "/cor/" + encodeURIComponent(cor) : "/0");
+  }
   return aviso;
 }
 

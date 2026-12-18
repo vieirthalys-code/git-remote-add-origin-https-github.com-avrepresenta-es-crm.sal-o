@@ -4,6 +4,7 @@
    fotos de verdade ficam no banco e aparecem quando o site sobe no ar. */
 
 import { FOTO_A, FOTO_B } from "./fotos.js";
+import { FOTO_AZUL, FOTO_PRETA, FOTO_GERAL } from "./fotos-cor.js";
 
 const fotoBatom = FOTO_A;
 const fotoMaquiagem = FOTO_B;
@@ -69,5 +70,35 @@ export const PRODUTO_VARIADO = {
   subcategoria: "", promo_termina_em: null, preco_promocional: null, desconto_percentual: null,
   quantidade_disponivel: null
 };
+
+/* Foto de cada cor. Duas sandalias que so entram quando o servidor de teste
+   sobe com FOTOS_POR_COR=1:
+   - a primeira tem a foto bege sem cor (vale para todas), a azul marcada
+     como Azul e a preta marcada como Preto. Verde nao tem foto marcada;
+   - a segunda tem duas fotos e nenhuma marcada, como todo produto antigo
+     (sem o campo fotos_cor, como o banco devolvia antes). */
+export const PRODUTOS_FOTO_POR_COR = [
+  { id: "5a0d0000-0000-4000-8000-000000000001", nome: "Sandália Tira Fina", marca: "", preco: 59.90,
+    imagens: [FOTO_GERAL, FOTO_AZUL, FOTO_PRETA], fotos_cor: ["", "Azul", " Preto "],
+    destaque: false, novidade: false, categoria: "Calçados", descricao: "Tira fina e palmilha macia.",
+    variacoes: [
+      { chave: "azul|33", cor: "Azul", tamanho: "33", hex: "#1D4ED8", disponivel: true, quantidade_disponivel: null, estoque: 3 },
+      { chave: "preto|33", cor: "Preto", tamanho: "33", hex: "#111111", disponivel: true, quantidade_disponivel: null, estoque: 4 },
+      { chave: "verde|33", cor: "Verde", tamanho: "33", hex: "#16A34A", disponivel: true, quantidade_disponivel: null, estoque: 2 }
+    ],
+    disponivel: true, em_promocao: false, preco_atual: 59.90, exibir_preco: true,
+    subcategoria: "", promo_termina_em: null, preco_promocional: null, desconto_percentual: null,
+    quantidade_disponivel: null },
+  { id: "5a0d0000-0000-4000-8000-000000000002", nome: "Sandália Sem Marcação", marca: "", preco: 49.90,
+    imagens: [FOTO_AZUL, FOTO_PRETA],
+    destaque: false, novidade: false, categoria: "Calçados", descricao: "",
+    variacoes: [
+      { chave: "azul|34", cor: "Azul", tamanho: "34", hex: "#1D4ED8", disponivel: true, quantidade_disponivel: null, estoque: 3 },
+      { chave: "preto|34", cor: "Preto", tamanho: "34", hex: "#111111", disponivel: true, quantidade_disponivel: null, estoque: 3 }
+    ],
+    disponivel: true, em_promocao: false, preco_atual: 49.90, exibir_preco: true,
+    subcategoria: "", promo_termina_em: null, preco_promocional: null, desconto_percentual: null,
+    quantidade_disponivel: null }
+];
 
 export const CATEGORIAS = ["adada", "Cosméticos"];

@@ -1,11 +1,14 @@
 /* Banco de mentira para o teste: responde igual ao de verdade, com os mesmos
    dados, para conferir o site inteiro sem precisar de conexao. */
 
-import { LOJA, PRODUTOS, CATEGORIAS, PRODUTO_VARIADO } from "./dados-reais.js";
+import { LOJA, PRODUTOS, CATEGORIAS, PRODUTO_VARIADO, PRODUTOS_FOTO_POR_COR } from "./dados-reais.js";
 
-/* A peca com cor e tamanho so entra quando o servidor de teste pede. */
+/* A peca com cor e tamanho, e as sandalias da foto de cada cor, so entram
+   quando o servidor de teste pede. */
 function catalogo() {
-  return globalThis.PRODUTO_COM_VARIACOES ? PRODUTOS.concat([PRODUTO_VARIADO]) : PRODUTOS;
+  let lista = globalThis.PRODUTO_COM_VARIACOES ? PRODUTOS.concat([PRODUTO_VARIADO]) : PRODUTOS;
+  if (globalThis.FOTOS_POR_COR) lista = lista.concat(PRODUTOS_FOTO_POR_COR);
+  return lista;
 }
 
 export function abrir() { return { fingido: true, end: async () => {} }; }

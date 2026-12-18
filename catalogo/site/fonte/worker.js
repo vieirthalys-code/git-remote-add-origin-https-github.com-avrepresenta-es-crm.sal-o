@@ -5,7 +5,7 @@
 
 import { abrir, vitrine, conferirSacola, registrarIntencao, lerPedido, avisosDoPedido, avisoTeste, avisosSumiram } from "./banco.js";
 import { mandar, sumiu, avisoDoPedido, AVISO_DE_TESTE, enderecoOk } from "./avisos.js";
-import { paginaLoja, paginaProduto, paginaSacola, paginaPedido, paginaAviso, blocoVitrine, escapar, dinheiro, VERSAO } from "./paginas.js";
+import { paginaLoja, paginaProduto, paginaSacola, paginaPedido, paginaAviso, blocoVitrine, escapar, dinheiro, VERSAO, chaveDaCor, indiceDaCor } from "./paginas.js";
 import { ESTILO } from "./estilo.js";
 import { NAVEGADOR } from "./navegador.js";
 
@@ -184,10 +184,15 @@ function decodificarImagem(bruta) {
   return { tipo, bytes };
 }
 
+/* indice e o numero da foto (0, 1, 2...) ou, quando vem { cor }, a foto que a
+   loja marcou para aquela cor no CRM. */
 async function imagemDoProduto(sql, slug, produtoId, indice) {
   const r = await vitrine(sql, slug, { produto_id: produtoId, limite: 1 });
   if (!r || !r.ok || !r.produtos || !r.produtos.length) return null;
-  return decodificarImagem((r.produtos[0].imagens || [])[indice]);
+  const p = r.produtos[0];
+  const fotos = p.imagens || [];
+  const qual = typeof indice === "object" && indice ? indiceDaCor(p.fotos_cor, fotos.length, indice.cor) : indice;
+  return decodificarImagem(fotos[qual]);
 }
 
 /* Logo e banner da loja. Pedir um produto que nao existe faz o banco devolver
@@ -305,9 +310,13 @@ export default {
       if (partes[1] === "imagem") {
         const foto = partes[2] || "";
         if (!UUID_VALIDO.test(foto)) return new Response(null, { status: 404 });
+        /* /ir/<empresa>/imagem/<produto>/<cor>: a foto daquela cor */
+        let cor = "";
+        try { cor = chaveDaCor(decodeURIComponent(partes[3] || "")); } catch (e) { cor = ""; }
+        const qual = cor ? "/cor/" + encodeURIComponent(cor) : "/0";
         return new Response(null, {
           status: 302,
-          headers: { location: destino + "/imagem/" + foto.toLowerCase() + "/0", "cache-control": "public, max-age=86400" }
+          headers: { location: destino + "/imagem/" + foto.toLowerCase() + qual, "cache-control": "public, max-age=86400" }
         });
       }
       const peca = UUID_VALIDO.test(produto) ? "/produto/" + produto : "";
@@ -341,10 +350,19 @@ export default {
       /* ---------- foto ---------- */
       if (resto[0] === "imagem" && metodo !== "POST") {
         const produtoId = String(resto[1] || "");
-        const indice = Math.max(0, Math.min(9, parseInt(resto[2], 10) || 0));
+        /* /imagem/<produto>/<n> e a foto n; /imagem/<produto>/cor/<cor> e a
+           foto que a loja marcou para a cor. Esta guarda por pouco tempo,
+           porque a loja pode trocar a marcacao a qualquer hora. */
+        const porCor = resto[2] === "cor";
+        let cor = "";
+        if (porCor) {
+          try { cor = chaveDaCor(decodeURIComponent(String(resto[3] || ""))); } catch (e) { cor = ""; }
+        }
+        const indice = porCor ? { cor } : Math.max(0, Math.min(9, parseInt(resto[2], 10) || 0));
         if (!UUID_VALIDO.test(produtoId)) return naoAchei();
         const cache = caches.default;
-        const chaveCache = new Request(url.origin + base + "/imagem/" + produtoId + "/" + indice, { method: "GET" });
+        const chaveCache = new Request(url.origin + base + "/imagem/" + produtoId +
+          (porCor ? "/cor/" + encodeURIComponent(cor) : "/" + indice), { method: "GET" });
         const guardada = await cache.match(chaveCache);
         if (guardada) { fecha(); return guardada; }
         const foto = await imagemDoProduto(sql, slug, produtoId, indice);
@@ -354,7 +372,9 @@ export default {
         const resposta = new Response(foto.bytes, {
           headers: {
             "content-type": foto.tipo,
-            "cache-control": "public, max-age=86400, stale-while-revalidate=604800",
+            "cache-control": porCor
+              ? "public, max-age=600, stale-while-revalidate=86400"
+              : "public, max-age=86400, stale-while-revalidate=604800",
             "x-content-type-options": "nosniff"
           }
         });

@@ -239,6 +239,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .miniaturas button{width:4.25rem;height:4.25rem;padding:0;border:1px solid var(--linha);background:var(--moldura);border-radius:var(--raio);overflow:hidden;cursor:pointer}
 .miniaturas button[aria-current="true"]{border-color:var(--tinta)}
 .miniaturas img{width:100%;height:100%;object-fit:cover}
+.miniaturas[hidden],.miniaturas li[hidden]{display:none}
 .ficha h1{margin:0 0 .35rem;font-size:clamp(1.5rem,3.4vw,2.1rem);line-height:1.2;letter-spacing:-.02em;font-weight:500}
 .ficha .categoria{margin:0 0 1rem;color:var(--apagado)}
 .ficha .precos{margin:0 0 1.1rem;font-size:1.3rem}

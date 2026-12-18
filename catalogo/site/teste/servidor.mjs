@@ -26,6 +26,7 @@ globalThis.BANNER_DE_TESTE = process.env.BANNER_DE_TESTE_ARQUIVO
   ? readFileSync(process.env.BANNER_DE_TESTE_ARQUIVO, "utf8").trim()
   : "";
 globalThis.PRODUTO_COM_VARIACOES = process.env.PRODUTO_COM_VARIACOES === "1";
+globalThis.FOTOS_POR_COR = process.env.FOTOS_POR_COR === "1";
 
 const QUAL = process.env.QUAL_WORKER || "../pronto/worker-de-teste.js";
 const { default: worker } = await import(QUAL);
