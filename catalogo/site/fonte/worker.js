@@ -131,8 +131,8 @@ function limparItens(cru) {
    dele, entao a loja ja ve quem e pelo contato. Cada peca fica num bloco
    proprio, com o nome em negrito (o *texto* do WhatsApp), para a pessoa que
    separa bater o olho e achar cor, tamanho e quantidade sem ler uma linha
-   corrida. As fotos ficam no link do fim, que o WhatsApp mostra com a foto da
-   primeira peca na previa. */
+   corrida. No fim vai so o link do pedido, sem rotulo; o WhatsApp mostra a
+   foto da primeira peca na previa. */
 function mensagemDoPedido(resposta, cliente, linkDasFotos) {
   const negrito = (t) => String(t || "").replace(/[*]/g, "").trim();
   const linhas = [];
@@ -163,7 +163,6 @@ function mensagemDoPedido(resposta, cliente, linkDasFotos) {
   }
   if (linkDasFotos) {
     linhas.push("");
-    linhas.push("Fotos de cada peça:");
     linhas.push(linkDasFotos);
   }
   return linhas.join("\n");

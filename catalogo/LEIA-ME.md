@@ -145,9 +145,9 @@ comeca com um "Como rodar" dizendo quais portas subir e com quais variaveis.
 | `rodape.mjs` | 22 | rodapé de quatro colunas no computador, tablet, celular e loja sem WhatsApp |
 | `menu.mjs` | 20 | menu fixo (Início, Homens, Mulheres, Sapatos, Ofertas), tópico vazio, endereço próprio na raiz |
 | `botoes-e-interface.mjs` | 46 | todos os botões da sacola em peça com cor e tamanho, confirmação, aviso com Desfazer, esqueleto, sacola vazia |
-| `pedido.mjs` | 45 | a mensagem do WhatsApp (uma peça por bloco, total, link das fotos) e a página com as fotos: itens, ficha, total, celular, link repetido, link errado |
+| `pedido.mjs` | 46 | a mensagem do WhatsApp (uma peça por bloco, total, link das fotos) e a página com as fotos: itens, ficha, total, celular, link repetido, link errado |
 
-São 276 ao todo. Sem rolagem na horizontal no computador nem no celular, sem
+São 277 ao todo. Sem rolagem na horizontal no computador nem no celular, sem
 erro de JavaScript, sacola sempre reconferida no servidor, pedido repetido não
 vira dois, e isolamento entre lojas testado nos dois sentidos.
 
@@ -249,7 +249,6 @@ Quantidade: 1 · R$ 20,00
 
 *Total: R$ 119,80* (3 peças)
 
-Fotos de cada peça:
 https://fashionkids.catalogo.avtecnologias.com.br/pedido/<código>
 ```
 

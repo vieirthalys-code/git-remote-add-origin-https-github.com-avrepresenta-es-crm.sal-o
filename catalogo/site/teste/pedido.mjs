@@ -58,7 +58,7 @@ marcar("o navegador manda uma chave sorteada para esta sacola", /^[a-f0-9]{24}$/
 
 const texto = decodeURIComponent(paraOnde.split("?text=")[1] || "");
 const link = (texto.match(/https?:\/\/\S+\/pedido\/[A-Za-z0-9_-]+/) || [""])[0];
-marcar("a mensagem leva o link das fotos no fim", /\n\nFotos de cada peça:\n/.test(texto) && texto.trim().endsWith(link) && !!link, link);
+marcar("a mensagem termina so com o link, sem rotulo", !!link && texto.endsWith("\n\n" + link) && !/Fotos de cada/.test(texto), JSON.stringify(texto.slice(-120)));
 marcar("o link e do endereco da loja, com codigo sorteado", new RegExp("^" + SITE + "/pedido/[A-Za-z0-9_-]{16,32}$").test(link), link);
 marcar("a mensagem continua com as pecas e o total", /\*Total: R\$ 119,80\* \(3 peças\)/.test(texto), JSON.stringify(texto.split("\n").slice(0, 12)));
 /* No celular da loja: cada peca num bloco, nome em negrito, cor e tamanho
@@ -70,6 +70,7 @@ marcar("a camiseta num bloco so dela, com cor e tamanho rotulados",
 marcar("peca sem cor nem tamanho nao deixa linha vazia",
   blocos[2] === "*2. Batom*\nQuantidade: 1 · R$ 20,00", JSON.stringify(blocos[2]));
 marcar("o total em negrito, com o numero de pecas", blocos[3] === "*Total: R$ 119,80* (3 peças)", JSON.stringify(blocos[3]));
+marcar("e logo depois o link, sozinho", blocos.length === 5 && blocos[4] === link, JSON.stringify(blocos.slice(4)));
 marcar("a mensagem nao mostra nada do sistema", !texto.includes(BATOM) && !texto.includes(CAMISETA) && !/n[ºo°] ?\d|#\d|c[oó]digo|SKU/i.test(texto), "sem id, numero ou codigo escrito");
 await p.goto(SITE, { waitUntil: "networkidle" });
 const sacolaDepois = await p.evaluate(() => [localStorage.getItem("av-sacola:av-representacoes"), localStorage.getItem("av-sacola:av-representacoes:pedido")]);
