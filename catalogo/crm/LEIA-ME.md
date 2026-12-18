@@ -169,14 +169,15 @@ Para o site mostrar a foto preta quando o cliente toca em Preto e a azul
 quando toca em Azul:
 
 1. CRM, Produtos e serviços, **Editar** o produto.
-2. Em **Cores e tamanhos**, dentro de cada cor, tocar em
-   **+ Adicionar foto desta cor** e escolher a foto.
+2. Em **Cores e tamanhos**, dentro de cada cor, tocar no quadrado azul
+   tracejado **Adicionar foto** (com o nome da cor embaixo) e escolher a foto.
 3. **Salvar.**
 
 A foto entra junto das outras do produto (o limite continua 4), já marcada
-com a cor. Depois disso, a cor mostra a miniatura com **Trocar foto** e
-**Remover foto**. Linha repetida da mesma cor (Azul 33 e Azul 34) usa a foto
-da primeira; linha sem nome de cor pede o nome antes. Funciona com uma cor só.
+com a cor. Depois disso, o quadrado mostra a foto (tocar nela troca), com
+**Trocar foto** e **Remover foto** ao lado. Linha repetida da mesma cor (Azul
+33 e Azul 34) usa a foto da primeira; linha sem nome de cor mostra o quadrado
+apagado, pedindo o nome. Funciona com uma cor só.
 
 O botão grande de **Fotos do item** continua para foto que vale para qualquer
 cor e para produto sem cor (um batom). Com duas cores ou mais, aparece também,
@@ -235,7 +236,7 @@ node edicao-rapida.mjs  # 57 conferências no navegador (os dois botões)
 node loja.mjs           # 57 conferências no navegador (a tela da loja)
 node pedidos.mjs        # 72 conferências no navegador (Pedidos do site)
 node avisos.mjs         # 49 conferências no navegador (o quadro do aviso)
-node fotos-cor.mjs      # 71 conferências no navegador (foto de cada cor)
+node fotos-cor.mjs      # 78 conferências no navegador (foto de cada cor)
 node aplicativo/montar.mjs       # monta o bloco do av-agenda-tema
 node aplicativo/teste-rotas.mjs  # 60 conferências das rotas do aviso
 node gerar.mjs          # escreve novo-trecho.txt e mostra a impressão digital
@@ -388,3 +389,13 @@ servidores); 30 segundos depois, três buscas seguidas vieram com o novo. Esse
 arquivo não fica guardado na Cloudflare (sem `cf-cache-status`), só no
 navegador de quem abriu. A tela não foi aberta logada no CRM de verdade. Para
 desfazer, reimplantar a versão 91.
+
+Logo depois, com o botão no ar, ela pediu "um quadrado destacado, visível":
+versão 93 do `av-agenda-tema` (só a lista de remendos; ligações e segredo
+iguais). O botão virou um quadrado de 120 x 120, tracejado em azul `#2B5BD7`
+sobre `#EDF3FF`, com câmera, "Adicionar foto" e o nome da cor; o estilo vai
+com seletor de quatro ids porque o tema pinta a borda de todo botão com
+`!important`. Esperei 40 segundos antes de buscar: a página passou a pedir
+`/av-cat-precos.js?v=20261213-cat5-rg4faiv`, e as três buscas vieram byte a
+byte com o arquivo testado (`f4b86e9b…`, 164.948 bytes): 33 + 57 + 57 + 72 +
+49 + 78, mais as 60 das rotas. Para desfazer, reimplantar a versão 92.

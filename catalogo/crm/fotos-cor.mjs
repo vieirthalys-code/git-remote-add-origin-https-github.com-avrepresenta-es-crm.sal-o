@@ -77,10 +77,13 @@ const linhas = () => pag.evaluate(() => {
     if (!c) return null;
     const img = c.querySelector("img");
     const src = img ? img.getAttribute("src") : "";
+    const q = c.querySelector(".av-cor-quadro");
     return {
+      quadro: q ? (q.disabled ? "apagado" : "ativo") : "",
+      quadroTexto: q ? Array.from(q.querySelectorAll("span")).map((x) => x.textContent.trim()).join(" ") : "",
       foto: img ? (nomes[src] || "nova") : "",
       posicao: img ? grade.indexOf(src) : -1,
-      botoes: Array.from(c.querySelectorAll("button")).map((b) => b.textContent.trim()),
+      botoes: Array.from(c.querySelectorAll("button:not(.av-cor-quadro)")).map((b) => b.textContent.trim()),
       texto: (c.querySelector(".av-cor-linha-nota, .av-cor-linha-texto") || {}).textContent || ""
     };
   });
@@ -150,7 +153,7 @@ e = await estado();
 vale("com uma cor só (duas linhas Preto), o campo some", e.valores.every((v) => v === null), e);
 vale("e não fica recado embaixo das fotos (o botão de foto está dentro da cor)", !e.dica, e.dica);
 let l = await linhas();
-vale('dentro da cor Preto aparece "+ Adicionar foto desta cor"; a segunda linha Preto usa a mesma', l.length === 2 && igual(l[0].botoes, ["+ Adicionar foto desta cor"]) && /mesma foto da primeira linha Preto/.test(l[1].texto), l);
+vale('dentro da cor Preto aparece o quadrado "Adicionar foto"; a segunda linha Preto usa a mesma', l.length === 2 && l[0].quadro === "ativo" && l[0].quadroTexto === "Adicionar foto Preto" && !l[1].quadro && /mesma foto da primeira linha Preto/.test(l[1].texto), l);
 await corInputs.nth(1).fill("Azul");
 await corInputs.nth(1).dispatchEvent("input");
 await pag.waitForTimeout(150);
@@ -178,9 +181,9 @@ await pag.locator("#btn-cancel").click();
 console.log("\n== o botão de foto dentro de cada cor ==");
 await editar("p3");
 l = await linhas();
-vale("a cor Azul mostra a foto dela, com Trocar e Remover", l[0] && l[0].foto === "azul" && l[0].posicao === 1 && igual(l[0].botoes, ["Trocar foto", "Remover foto"]), l[0]);
-vale('a cor Preto, sem foto marcada, tem "+ Adicionar foto desta cor"', l[1] && l[1].foto === "" && igual(l[1].botoes, ["+ Adicionar foto desta cor"]), l[1]);
-vale("a segunda linha Preto não repete o botão", l[2] && !l[2].botoes.length && /mesma foto da primeira linha Preto/.test(l[2].texto), l[2]);
+vale("a cor Azul mostra a foto dela no quadrado, com Trocar e Remover", l[0] && l[0].quadro === "ativo" && l[0].foto === "azul" && l[0].posicao === 1 && igual(l[0].botoes, ["Trocar foto", "Remover foto"]), l[0]);
+vale('a cor Preto, sem foto marcada, tem o quadrado "Adicionar foto Preto"', l[1] && l[1].quadro === "ativo" && l[1].quadroTexto === "Adicionar foto Preto" && l[1].foto === "" && !l[1].botoes.length, l[1]);
+vale("a segunda linha Preto não repete o quadrado", l[2] && !l[2].quadro && !l[2].botoes.length && /mesma foto da primeira linha Preto/.test(l[2].texto), l[2]);
 await pag.locator('#variant-list [data-av-cor-arquivo="1"]').setInputFiles({ name: "x.gif", mimeType: "image/gif", buffer: Buffer.from("GIF89a") });
 await pag.waitForTimeout(150);
 e = await estado();
@@ -197,7 +200,7 @@ vale("o Salvar volta ao normal depois da foto", (await pag.locator("#btn-save-pr
 await pag.locator("#btn-add-color").click();
 await pag.waitForTimeout(100);
 l = await linhas();
-vale("cor nova, ainda sem nome, pede o nome antes da foto", l[3] && !l[3].botoes.length && /Escreva o nome da cor/.test(l[3].texto), l[3]);
+vale("cor nova, ainda sem nome: o quadrado aparece apagado, pedindo o nome", l[3] && l[3].quadro === "apagado" && /Escreva o nome da cor/.test(l[3].quadroTexto) && !l[3].botoes.length, l[3]);
 await corInputs.nth(3).fill("Verde");
 await pag.waitForTimeout(100);
 await pag.locator('#variant-list [data-av-cor-arquivo="3"]').setInputFiles({ name: "verde.png", mimeType: "image/png", buffer: png("FOTO_GERAL") });
@@ -205,7 +208,7 @@ await pag.waitForTimeout(300);
 e = await estado();
 const aviso = await pag.locator("#toast").textContent();
 vale("com 4 fotos, a cor nova avisa do limite e não entra foto", e.fotos === 4 && /limite/.test(aviso) && /Fotos do item/.test(aviso), aviso);
-const [troca] = await Promise.all([pag.waitForEvent("filechooser"), pag.locator('#variant-list [data-av-cor-escolher="0"]').click()]);
+const [troca] = await Promise.all([pag.waitForEvent("filechooser"), pag.locator('#variant-list .variant-row[data-variant-index="0"] button:has-text("Trocar foto")').click()]);
 await troca.setFiles({ name: "azul-nova.jpg", mimeType: "image/jpeg", buffer: readFileSync(new URL("../site/teste/foto-a.jpg", import.meta.url)) });
 await pag.waitForFunction(() => !/^data:image\/png/.test(document.querySelectorAll("#photo-preview-grid .photo-preview-item img")[1].getAttribute("src")), null, { timeout: 5000 });
 await pag.waitForTimeout(150);
@@ -215,7 +218,7 @@ vale("e a cor Azul mostra a nova", l[0].posicao === 1 && l[0].foto === "nova", l
 await pag.locator('#variant-list [data-av-cor-remover="1"]').click();
 await pag.waitForTimeout(150);
 e = await estado(); l = await linhas();
-vale("Remover foto tira a foto do Preto (sobram 3) e volta o botão de pôr", e.fotos === 3 && igual(e.valores, ["", "Azul", ""]) && igual(l[1].botoes, ["+ Adicionar foto desta cor"]), { valores: e.valores, linha: l[1] });
+vale("Remover foto tira a foto do Preto (sobram 3) e volta o quadrado de pôr", e.fotos === 3 && igual(e.valores, ["", "Azul", ""]) && l[1].quadro === "ativo" && !l[1].foto && !l[1].botoes.length, { valores: e.valores, linha: l[1] });
 await pag.locator('#variant-list [data-av-cor-arquivo="3"]').setInputFiles({ name: "verde.png", mimeType: "image/png", buffer: png("FOTO_GERAL") });
 await nFotos(4);
 await corInputs.nth(3).fill("");
@@ -238,7 +241,7 @@ await pag.locator("#btn-add-color").click();
 await corInputs.nth(0).fill("Vermelho");
 await pag.waitForTimeout(100);
 l = await linhas();
-vale('escrevendo Vermelho, aparece "+ Adicionar foto desta cor" dentro da cor', l.length === 1 && igual(l[0].botoes, ["+ Adicionar foto desta cor"]), l);
+vale('escrevendo Vermelho, aparece o quadrado "Adicionar foto Vermelho" dentro da cor', l.length === 1 && l[0].quadro === "ativo" && l[0].quadroTexto === "Adicionar foto Vermelho", l);
 const [esc2] = await Promise.all([pag.waitForEvent("filechooser"), pag.locator('#variant-list [data-av-cor-escolher="0"]').click()]);
 await esc2.setFiles({ name: "vermelho.jpg", mimeType: "image/jpeg", buffer: readFileSync(new URL("../site/teste/foto-b.jpg", import.meta.url)) });
 await nFotos(2);
@@ -246,6 +249,11 @@ await pag.waitForTimeout(150);
 e = await estado(); l = await linhas();
 vale("a foto entra como segunda; a primeira continua a principal", e.fotos === 2 && l[0].posicao === 1 && igual(l[0].botoes, ["Trocar foto", "Remover foto"]), l[0]);
 vale("com uma cor só, embaixo das fotos não aparece campo nem recado", e.valores.every((v) => v === null) && !e.dica, e);
+const [esc3] = await Promise.all([pag.waitForEvent("filechooser"), pag.locator("#variant-list .av-cor-quadro.av-com-foto").click()]);
+await esc3.setFiles({ name: "vermelho.jpg", mimeType: "image/jpeg", buffer: readFileSync(new URL("../site/teste/foto-b.jpg", import.meta.url)) });
+await pag.waitForTimeout(300);
+e = await estado(); l = await linhas();
+vale("tocar na foto do quadrado também troca (a mesma foto de novo não duplica)", e.fotos === 2 && l[0].posicao === 1, { fotos: e.fotos, linha: l[0] });
 envio = await salvar();
 m = marcasDe(envio);
 vale("salva a foto marcada como Vermelho", envio && m.length === 2 && igual(envio.catalogo.fotos_cor, { [m[1]]: "Vermelho" }) && igual(envio.catalogo.variacoes.map((v) => v.cor), ["Vermelho"]), envio && envio.catalogo.fotos_cor);
@@ -360,11 +368,20 @@ if (folhas.length) {
         larguraToda: cr.width >= rr.width - 40,
         embaixo: cr.top >= Math.max(...campos) - 1,
         botoes: botoes.length,
-        botoesOk: botoes.every((b) => b.height >= 40 && b.right <= rr.right + 1 && b.left >= rr.left - 1)
+        botoesOk: botoes.every((b) => b.height >= 40 && b.right <= rr.right + 1 && b.left >= rr.left - 1),
+        quadro: (() => {
+          const q = c.querySelector(".av-cor-quadro");
+          if (!q) return null;
+          const b = q.getBoundingClientRect(), st = getComputedStyle(q);
+          return { w: Math.round(b.width), h: Math.round(b.height), borda: st.borderTopStyle + " " + st.borderTopColor, fundo: st.backgroundColor, foto: q.classList.contains("av-com-foto") };
+        })()
       };
     }));
     vale(nome + ": em cada cor, a parte da foto fica embaixo dos campos, dentro da caixa, na largura toda", cores.length === 4 && cores.every((c) => c.dentro && c.embaixo && c.larguraToda), cores);
-    vale(nome + ": os botões de foto aparecem inteiros, com altura de toque", cores[0].botoes === 2 && cores[3].botoes === 1 && cores.every((c) => c.botoesOk), cores);
+    vale(nome + ": os botões de foto aparecem inteiros, com altura de toque", cores[0].botoes === 3 && cores[3].botoes === 1 && cores.every((c) => c.botoesOk), cores);
+    const vazio = cores[3].quadro, cheio = cores[0].quadro;
+    vale(nome + ": o quadrado de pôr foto é grande (120 x 120), tracejado em azul, com fundo azul claro", vazio && vazio.w === 120 && vazio.h === 120 && vazio.borda === "dashed rgb(43, 91, 215)" && vazio.fundo === "rgb(237, 243, 255)", vazio);
+    vale(nome + ": com foto, o quadrado mostra a foto do mesmo tamanho, com borda azul", cheio && cheio.foto && cheio.w === 120 && cheio.h === 120 && cheio.borda === "solid rgb(43, 91, 215)", cheio);
     vale(nome + ": com a cor nova, a tela continua sem rolar para o lado", await p2.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
     await secao.screenshot({ path: PASTA + "/crm-cor-botao-" + nome + ".png" });
     vale(nome + ": sem erro de JavaScript", errosTela.length === 0, errosTela);

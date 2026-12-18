@@ -1422,9 +1422,19 @@ const AJUDANTES = `
             "html body #photo-preview-grid:not(#av-cor-1):not(#av-cor-2) .av-cor-foto-campo select{padding-left:10px!important;padding-right:30px!important;background-position:right 8px center!important}" +
             ".av-cor-foto-dica{grid-column:1/-1;margin:2px 0 0;font-size:12.5px;line-height:1.45;color:#5b5a55}" +
             /* dentro de cada cor em "Cores e tamanhos": a foto daquela cor */
-            ".av-cor-linha-foto{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;min-width:0;margin:0;padding-top:9px;border-top:1px dashed #dfe5ea}" +
-            ".av-cor-linha-mini{flex:0 0 auto;width:52px;height:52px;object-fit:cover;border-radius:8px;border:1px solid #d6d4cc;background:#f4f3ef}" +
-            ".av-cor-linha-texto{flex:1 1 auto;min-width:0;font-size:13px;font-weight:600;color:#4a4943}" +
+            ".av-cor-linha-foto{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:12px 14px;min-width:0;margin:0;padding-top:12px;border-top:1px dashed #dfe5ea}" +
+            /* o tema do CRM pinta toda borda de botao com !important e dois ids; aqui vai com mais */
+            "html body #variant-list .av-cor-quadro:not(#av-q1):not(#av-q2):not(#av-q3){flex:0 0 auto;box-sizing:border-box;width:120px!important;height:120px!important;min-height:0!important;max-width:none!important;margin:0!important;padding:8px!important;display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:5px;border:2px dashed #2B5BD7!important;border-radius:14px!important;background:#EDF3FF!important;color:#1F3F94!important;font:inherit;font-size:13.5px!important;font-weight:700!important;line-height:1.2!important;text-align:center;cursor:pointer;box-shadow:none!important;overflow:hidden;transition:background .15s,border-color .15s}" +
+            "html body #variant-list .av-cor-quadro:not(#av-q1):not(#av-q2):not(#av-q3):hover{background:#DCE8FF!important;border-style:solid!important}" +
+            "html body #variant-list .av-cor-quadro:not(#av-q1):not(#av-q2):not(#av-q3):focus-visible{outline:3px solid #2B5BD7!important;outline-offset:2px}" +
+            "html body #variant-list .av-cor-quadro.av-com-foto:not(#av-q1):not(#av-q2):not(#av-q3){padding:0!important;border:2px solid #2B5BD7!important;background:#fff!important}" +
+            "html body #variant-list .av-cor-quadro:not(#av-q1):not(#av-q2):not(#av-q3):disabled{border-color:#B8C3D1!important;background:#F4F6F9!important;color:#6B7A8C!important;cursor:default;opacity:1!important}" +
+            ".av-cor-quadro img{display:block;width:100%;height:100%;object-fit:cover}" +
+            ".av-cor-quadro svg{flex:0 0 auto}" +
+            ".av-cor-quadro-cor{max-width:100%;font-size:12px;font-weight:500;color:#3D536F;overflow-wrap:anywhere}" +
+            ".av-cor-linha-acoes{display:flex;flex-direction:column;align-items:flex-start;gap:8px;min-width:0}" +
+            ".av-cor-linha-botoes{display:flex;flex-wrap:wrap;gap:8px}" +
+            ".av-cor-linha-texto{font-size:13px;font-weight:600;color:#4a4943}" +
             ".av-cor-linha-nota{font-size:12.5px;line-height:1.4;color:#6b6a63}";
         document.head.appendChild(s);
     }
@@ -1482,10 +1492,11 @@ const AJUDANTES = `
         }
         avCorLinhasPintar();
     }
-    /* Em "Cores e tamanhos", dentro de cada cor, o botao para por a foto
-       dela. A foto entra junto das outras ja marcada com a cor. Se a cor ja
-       tem foto, aparece a miniatura com Trocar e Remover. Linha repetida da
+    /* Em "Cores e tamanhos", dentro de cada cor, um quadrado destacado para
+       por a foto dela. A foto entra junto das outras ja marcada com a cor. Se
+       a cor ja tem foto, o quadrado mostra a foto, com Trocar e Remover. Linha repetida da
        mesma cor (Azul 33, Azul 34) usa a foto da primeira. */
+    const AV_COR_CAMERA = '<svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.5A2.5 2.5 0 0 1 5.5 6h1.8l1.4-2h6.6l1.4 2h1.8A2.5 2.5 0 0 1 21 8.5v9a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/><circle cx="12" cy="13" r="3.6"/></svg>';
     let avCorNomes = [];
     function avCorNomesGuardar() {
         avCorNomes = draftVariants.map((v) => String((v && v.cor) || "").trim().slice(0, 50));
@@ -1513,7 +1524,7 @@ const AJUDANTES = `
             let estado, html;
             if (!chave) {
                 estado = "sem-nome";
-                html = '<span class="av-cor-linha-nota">Escreva o nome da cor para pôr a foto dela.</span>';
+                html = '<button type="button" class="av-cor-quadro" disabled>' + AV_COR_CAMERA + '<span>Escreva o nome da cor</span></button>';
             } else if (vistas.has(chave)) {
                 estado = "repete:" + nome;
                 html = '<span class="av-cor-linha-nota">Usa a mesma foto da primeira linha ' + nomeH + '.</span>';
@@ -1523,13 +1534,16 @@ const AJUDANTES = `
                 const arquivo = '<input type="file" accept="image/jpeg,image/png,image/webp" hidden data-av-cor-arquivo="' + idx + '">';
                 if (p < 0) {
                     estado = "sem-foto:" + idx + ":" + nome;
-                    html = '<button type="button" class="secondary av-cor-linha-botao" data-av-cor-escolher="' + idx + '" aria-label="Adicionar foto da cor ' + nomeH + '">+ Adicionar foto desta cor</button>' + arquivo;
+                    html = '<button type="button" class="av-cor-quadro" data-av-cor-escolher="' + idx + '" aria-label="Adicionar foto da cor ' + nomeH + '">' +
+                        AV_COR_CAMERA + '<span>Adicionar foto</span><span class="av-cor-quadro-cor">' + nomeH + '</span></button>' + arquivo;
                 } else {
                     estado = "foto:" + idx + ":" + nome + ":" + avMarcaFoto(draftImages[p]);
-                    html = '<img class="av-cor-linha-mini" src="' + escapeHTML(draftImages[p]) + '" alt="Foto da cor ' + nomeH + '" decoding="async">' +
-                        '<span class="av-cor-linha-texto">Foto desta cor</span>' +
+                    html = '<button type="button" class="av-cor-quadro av-com-foto" data-av-cor-escolher="' + idx + '" aria-label="Trocar a foto da cor ' + nomeH + '">' +
+                        '<img src="' + escapeHTML(draftImages[p]) + '" alt="Foto da cor ' + nomeH + '" decoding="async"></button>' +
+                        '<div class="av-cor-linha-acoes"><span class="av-cor-linha-texto">Foto do ' + nomeH + '</span><div class="av-cor-linha-botoes">' +
                         '<button type="button" class="secondary av-cor-linha-botao" data-av-cor-escolher="' + idx + '" aria-label="Trocar a foto da cor ' + nomeH + '">Trocar foto</button>' +
-                        '<button type="button" class="secondary av-cor-linha-botao" data-av-cor-remover="' + idx + '" aria-label="Remover a foto da cor ' + nomeH + '">Remover foto</button>' + arquivo;
+                        '<button type="button" class="secondary av-cor-linha-botao" data-av-cor-remover="' + idx + '" aria-label="Remover a foto da cor ' + nomeH + '">Remover foto</button>' +
+                        '</div></div>' + arquivo;
                 }
             }
             let caixa = linha.querySelector(".av-cor-linha-foto");
@@ -1652,7 +1666,8 @@ const AJUDANTES = `
                 if (alvo.closest("[data-remove-variant]")) { repintar(); return; }
                 const escolher = alvo.closest("[data-av-cor-escolher]");
                 if (escolher) {
-                    const entrada = escolher.parentNode.querySelector("[data-av-cor-arquivo]");
+                    const caixa = escolher.closest(".av-cor-linha-foto");
+                    const entrada = caixa ? caixa.querySelector("[data-av-cor-arquivo]") : null;
                     if (entrada) entrada.click();
                     return;
                 }
