@@ -532,11 +532,9 @@ export const NAVEGADOR = `
       fetch(BASE + "/api/finalizar", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          itens: sacola,
-          nome: (document.querySelector("[data-nome]") || {}).value || "",
-          observacao: (document.querySelector("[data-observacao]") || {}).value || ""
-        })
+        /* a sacola nao pede nome nem observacao: a loja ja ve quem e pelo
+           numero do WhatsApp, e o resto se combina na conversa */
+        body: JSON.stringify({ itens: sacola })
       }).then(function (r) { return r.json(); }).then(function (d) {
         bFinalizar.disabled = false;
         bFinalizar.textContent = antes;

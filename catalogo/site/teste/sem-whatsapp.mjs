@@ -94,8 +94,8 @@ marcar("sem numero: nenhum erro de JavaScript", sem.erros.length === 0, sem.erro
 
 /* ---------- loja com numero: nada mudou ---------- */
 marcar("com numero: o botao continua ligado", !com.travado, "travado=" + com.travado);
-marcar("com numero: o recado de sempre continua",
-  com.obs.includes("Nada \u00e9 cobrado aqui"), JSON.stringify(com.obs));
+marcar("com numero: o resumo fica so com itens, total e o botao",
+  com.obs === "", JSON.stringify(com.obs));
 marcar("com numero: o recado da loja sem numero nao aparece",
   !com.obs.includes("recebendo pedidos por aqui"), "limpo");
 marcar("com numero: finalizar devolve o link do WhatsApp",

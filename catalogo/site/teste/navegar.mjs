@@ -112,15 +112,24 @@ marcar("o topo acompanhou o corte", naSacola.conta === "3", naSacola.conta);
 await p.screenshot({ path: PASTA + "-sacola-computador.png", fullPage: true });
 
 /* ---------- finalizar pelo WhatsApp ---------- */
-await p.fill("[data-nome]", "Thalys");
-await p.fill("[data-observacao]", "Pode mandar pelo correio?");
+const resumo = await p.evaluate(() => {
+  const r = document.querySelector("[data-resumo]");
+  return {
+    campos: r.querySelectorAll("input, textarea").length,
+    botao: (r.querySelector("[data-finalizar]") || {}).textContent,
+    rotulos: [...r.querySelectorAll("dt")].map((d) => d.textContent.trim()).join(","),
+    recados: [...r.querySelectorAll(".obs")].length
+  };
+});
+marcar("o resumo traz so itens, total e o botao Finalizar pedido",
+  resumo.campos === 0 && resumo.botao === "Finalizar pedido" && resumo.rotulos === "Itens,Total" && resumo.recados === 0, JSON.stringify(resumo));
 let paraOnde = "";
 await p.route("https://wa.me/**", (rota) => { paraOnde = rota.request().url(); return rota.abort(); });
 await p.click("[data-finalizar]");
 await p.waitForTimeout(1200);
 const texto = paraOnde.includes("text=") ? decodeURIComponent(paraOnde.split("text=")[1].replace(/\+/g, " ")) : "";
 marcar("abriu o WhatsApp da loja com o pedido escrito", paraOnde.startsWith("https://wa.me/5511999999999"), paraOnde.split("?")[0]);
-marcar("o nome digitado vai junto no pedido", /Thalys/.test(texto) && /correio/.test(texto), JSON.stringify(texto.slice(0, 60)));
+marcar("o pedido vai com as pecas e o total, sem pedir nome", /Oi! Montei um pedido/.test(texto) && /3x Batom/.test(texto) && /Total: R\$ 60,00/.test(texto) && !/Meu nome/.test(texto), JSON.stringify(texto));
 marcar("a mensagem nao tem nada de sistema", texto.length > 0 && !/[0-9a-f]{8}-[0-9a-f]{4}/i.test(texto) && !/SKU|pedido n|#\d/i.test(texto), JSON.stringify(texto));
 await p.unroute("https://wa.me/**");
 await p.goto(SITE + "/sacola", { waitUntil: "networkidle" });

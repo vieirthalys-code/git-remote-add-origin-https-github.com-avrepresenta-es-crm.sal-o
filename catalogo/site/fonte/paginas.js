@@ -495,13 +495,11 @@ export function paginaSacola(dados) {
           <dt>Itens</dt><dd data-soma-itens>0</dd>
           <dt class="total">Total</dt><dd data-soma-total>R$ 0,00</dd>
         </dl>
-        <label class="campo"><span>Seu nome</span><input type="text" data-nome autocomplete="name" maxlength="80"></label>
-        <label class="campo"><span>Observação para a loja (opcional)</span><textarea data-observacao maxlength="400" rows="3"></textarea></label>
-        <button type="button" class="botao" data-finalizar ${semWhatsapp ? "disabled" : ""}>Finalizar pelo WhatsApp</button>
+        <button type="button" class="botao" data-finalizar ${semWhatsapp ? "disabled" : ""}>Finalizar pedido</button>
         <p class="recado" data-recado hidden></p>
         ${semWhatsapp
           ? `<p class="obs">Esta loja ainda não está recebendo pedidos por aqui. Sua sacola fica guardada, então é só voltar mais tarde para finalizar.</p>`
-          : `<p class="obs">Nada é cobrado aqui. Ao finalizar, abrimos o WhatsApp da loja com o pedido escrito, e o combinado de pagamento e entrega é feito na conversa.</p>`}
+          : ""}
       </aside>
     </main>` +
     rodape(loja, base, menu) +

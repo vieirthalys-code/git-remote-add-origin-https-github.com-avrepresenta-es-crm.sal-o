@@ -290,7 +290,9 @@ button,input,select,textarea{font:inherit;color:inherit}
 .tirar:hover{color:var(--tinta)}
 .resumo{background:var(--superficie);border-radius:var(--raio);padding:1.3rem}
 .resumo h2{margin:0 0 .9rem;font-size:1.1rem;font-weight:500}
-.resumo dl{margin:0 0 1rem;display:grid;grid-template-columns:1fr auto;gap:.5rem 1rem}
+/* sem vao entre as colunas, o fio acima do Total sai inteiro (com vao, partia em dois) */
+.resumo dl{margin:0 0 1rem;display:grid;grid-template-columns:1fr auto;gap:.5rem 0}
+.resumo dd{padding-left:1rem}
 .resumo dt{color:var(--apagado)}
 .resumo dd{margin:0;text-align:right}
 .resumo .total{font-size:1.2rem;font-weight:500;border-top:1px solid var(--linha);padding-top:.7rem;margin-top:.2rem}

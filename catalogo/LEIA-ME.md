@@ -135,7 +135,7 @@ comeca com um "Como rodar" dizendo quais portas subir e com quais variaveis.
 
 | Arquivo em `site/teste/` | Conferências | O que cobre |
 | --- | --- | --- |
-| `navegar.mjs` | 19 | vitrine, busca, filtro, produto, sacola e pedido (rodou também contra um PostgreSQL de verdade com os produtos reais) |
+| `navegar.mjs` | 20 | vitrine, busca, filtro, produto, sacola e pedido (rodou também contra um PostgreSQL de verdade com os produtos reais) |
 | `sem-whatsapp.mjs` | 13 | loja sem número de WhatsApp |
 | `atalho-do-crm.mjs` | 8 | o atalho `/ir/<empresa>/<produto>` do botão "Ver no site" do CRM |
 | `marca-e-carrinho.mjs` | 26 | logo, botão da sacola, tons das faixas e tamanho dos alvos de toque |
@@ -146,7 +146,7 @@ comeca com um "Como rodar" dizendo quais portas subir e com quais variaveis.
 | `menu.mjs` | 20 | menu fixo (Início, Homens, Mulheres, Sapatos, Ofertas), tópico vazio, endereço próprio na raiz |
 | `botoes-e-interface.mjs` | 46 | todos os botões da sacola em peça com cor e tamanho, confirmação, aviso com Desfazer, esqueleto, sacola vazia |
 
-São 224 ao todo. Sem rolagem na horizontal no computador nem no celular, sem
+São 225 ao todo. Sem rolagem na horizontal no computador nem no celular, sem
 erro de JavaScript, sacola sempre reconferida no servidor, pedido repetido não
 vira dois, e isolamento entre lojas testado nos dois sentidos.
 
@@ -222,6 +222,13 @@ Cloudflare). A Fashion Kids usa Início, Homens, Mulheres, Calçados e Ofertas
 - Tópico sem peça ainda mostra "Ainda não tem peças em …" e o botão "Ver todas
   as peças", nunca tela em branco.
 
+## Resumo da sacola
+
+A sacola não pede nome nem observação. O resumo tem só Itens, Total e o botão
+preto "Finalizar pedido", que abre o WhatsApp da loja com as peças e o total
+escritos; a loja já sabe quem é pelo número de quem mandou. O servidor continua
+aceitando `nome` e `observacao`, caso um dia voltem para a tela.
+
 ## Sistema de interface
 
 Cinco peças, as mesmas em todas as telas:
@@ -282,7 +289,7 @@ trocar o número lá, o site acompanha sozinho.
 
 O campo `whatsapp` do cadastro da loja virou reserva: só vale quando a
 empresa ainda não tem canal nenhum conectado. Sem os dois, o botão
-"Finalizar pelo WhatsApp" fica desligado.
+"Finalizar pedido" fica desligado.
 
 Nesse caso o cliente lê, na sacola e também se o servidor recusar o pedido:
 
