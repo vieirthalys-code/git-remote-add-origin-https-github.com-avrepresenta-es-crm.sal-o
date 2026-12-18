@@ -828,6 +828,242 @@ const AJUDANTES = `
         }
     }
 
+    /* ===== AV: pedidos que chegaram pelo site =====
+       Cada pedido finalizado no site vai para o WhatsApp da loja com um link
+       de fotos. Aqui a mesma lista aparece dentro do CRM, para quem separa
+       as pecas: foto, cor, tamanho e quantidade de cada uma. A foto e o link
+       passam por /ir/<empresa>/..., porque esta pagina conhece a empresa, nao
+       o endereco da loja. So le: a acao pedidos_listar nao grava nada, e
+       qualquer pessoa logada na empresa pode ver. */
+    const AV_PEDIDOS_FUSO = "America/Fortaleza";
+    let avPedidosLendo = false;
+
+    function avPedidosBotao() {
+        const barra = document.querySelector(".topbar-actions");
+        if (!barra || document.getElementById("av-pedidos-abrir")) return;
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "secondary";
+        b.id = "av-pedidos-abrir";
+        b.textContent = "Pedidos do site";
+        b.addEventListener("click", function () { avPedidosAbrir(); });
+        const loja = document.getElementById("av-loja-abrir");
+        if (loja && loja.parentNode === barra) barra.insertBefore(b, loja.nextSibling);
+        else barra.insertBefore(b, barra.firstChild);
+    }
+
+    function avPedidosCaixa() {
+        let m = document.getElementById("av-pedidos-modal");
+        if (m) return m;
+        m = document.createElement("div");
+        m.className = "modal";
+        m.id = "av-pedidos-modal";
+        m.setAttribute("role", "dialog");
+        m.setAttribute("aria-modal", "true");
+        m.setAttribute("aria-hidden", "true");
+        m.setAttribute("aria-labelledby", "av-pedidos-titulo");
+        m.innerHTML =
+            '<style>' +
+            '#av-pedidos-modal .modal-card{max-width:720px}' +
+            '#av-pedidos-modal .av-p-lista{display:flex;flex-direction:column;gap:14px;margin:0;padding:0;list-style:none}' +
+            '#av-pedidos-modal .av-p-pedido{border:1px solid #e2e1db;border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:12px;background:#fff}' +
+            '#av-pedidos-modal .av-p-topo{display:flex;justify-content:space-between;align-items:baseline;gap:4px 16px;flex-wrap:wrap}' +
+            '#av-pedidos-modal .av-p-quando{margin:0;font-size:14px;font-weight:600;color:#20201e}' +
+            '#av-pedidos-modal .av-p-resumo{margin:0;font-size:13px;color:#5b5a55;font-variant-numeric:tabular-nums}' +
+            '#av-pedidos-modal .av-p-itens{display:flex;flex-direction:column;gap:10px;margin:0;padding:0;list-style:none}' +
+            '#av-pedidos-modal .av-p-item{display:grid;grid-template-columns:76px minmax(0,1fr);gap:12px;align-items:center}' +
+            '#av-pedidos-modal .av-p-foto{width:76px;height:76px;border-radius:8px;border:1px solid #e9e8e2;background:#faf9f6;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:11px;color:#8a8982;text-align:center}' +
+            '#av-pedidos-modal .av-p-foto img{width:100%;height:100%;object-fit:cover;display:block}' +
+            '#av-pedidos-modal .av-p-info{min-width:0}' +
+            '#av-pedidos-modal .av-p-nome{margin:0 0 4px;font-size:14px;font-weight:600;color:#20201e;overflow-wrap:anywhere}' +
+            '#av-pedidos-modal .av-p-ficha{margin:0;font-size:13px;color:#4a4943;display:flex;flex-wrap:wrap;gap:2px 14px}' +
+            '#av-pedidos-modal .av-p-ficha b{font-weight:600;color:#20201e}' +
+            '#av-pedidos-modal .av-p-valor{margin:4px 0 0;font-size:13px;color:#5b5a55;font-variant-numeric:tabular-nums}' +
+            '#av-pedidos-modal .av-p-abrir{align-self:flex-start;display:inline-flex;align-items:center;justify-content:center;text-decoration:none}' +
+            '#av-pedidos-modal .av-p-vazio{display:flex;flex-direction:column;gap:8px;align-items:flex-start;padding:6px 0}' +
+            '#av-pedidos-modal .av-p-vazio strong{font-size:15px;color:#20201e}' +
+            '#av-pedidos-modal .av-p-vazio p,#av-pedidos-modal .av-p-dica{margin:0;font-size:13px;color:#5b5a55}' +
+            '#av-pedidos-modal .av-p-dica{margin-bottom:12px}' +
+            '</style>' +
+            '<div class="modal-card">' +
+              '<div class="modal-head">' +
+                '<h2 id="av-pedidos-titulo">Pedidos do site</h2>' +
+                '<button class="secondary" type="button" id="av-pedidos-x" aria-label="Fechar">Fechar</button>' +
+              '</div>' +
+              '<div class="modal-body" id="av-pedidos-corpo"></div>' +
+              '<div class="modal-actions">' +
+                '<button class="secondary" type="button" id="av-pedidos-atualizar">Atualizar lista</button>' +
+                '<button class="primary" type="button" id="av-pedidos-fechar">Fechar</button>' +
+              '</div>' +
+            '</div>';
+        document.body.appendChild(m);
+        m.querySelector("#av-pedidos-x").addEventListener("click", avPedidosFechar);
+        m.querySelector("#av-pedidos-fechar").addEventListener("click", avPedidosFechar);
+        m.querySelector("#av-pedidos-atualizar").addEventListener("click", function () { avPedidosCarregar(); });
+        m.addEventListener("click", function (e) { if (e.target === m) avPedidosFechar(); });
+        m.addEventListener("keydown", function (e) { if (e.key === "Escape") avPedidosFechar(); });
+        return m;
+    }
+
+    function avPedidosFechar() {
+        const m = document.getElementById("av-pedidos-modal");
+        if (!m) return;
+        m.classList.remove("open");
+        m.style.display = "none";
+        m.setAttribute("aria-hidden", "true");
+        document.body.style.overflow = "";
+        const b = document.getElementById("av-pedidos-abrir");
+        if (b) b.focus();
+    }
+
+    function avPedidosPartes(d) {
+        const p = {};
+        new Intl.DateTimeFormat("pt-BR", {
+            timeZone: AV_PEDIDOS_FUSO, day: "2-digit", month: "2-digit", year: "numeric",
+            hour: "2-digit", minute: "2-digit", hourCycle: "h23"
+        }).formatToParts(d).forEach(function (x) { p[x.type] = x.value; });
+        p.dia = p.day + "/" + p.month + "/" + p.year;
+        return p;
+    }
+
+    function avPedidosQuando(iso) {
+        const d = new Date(iso);
+        if (isNaN(d.getTime())) return "";
+        try {
+            const p = avPedidosPartes(d);
+            const hora = p.hour + ":" + p.minute;
+            if (p.dia === avPedidosPartes(new Date()).dia) return "Hoje às " + hora;
+            if (p.dia === avPedidosPartes(new Date(Date.now() - 86400000)).dia) return "Ontem às " + hora;
+            return p.dia + " às " + hora;
+        } catch (e) {
+            return d.toLocaleString("pt-BR");
+        }
+    }
+
+    function avPedidosPecas(n) {
+        n = Math.max(0, Math.round(Number(n) || 0));
+        return n === 1 ? "1 peça" : n + " peças";
+    }
+
+    function avPedidosItem(i) {
+        const id = String(i.produto_id || "");
+        const temId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
+        const foto = temId
+            ? '<img alt="" loading="lazy" decoding="async" src="' +
+              escapeHTML(AV_SITE_ENDERECO + "/ir/" + encodeURIComponent(empresaId) + "/imagem/" + id.toLowerCase()) + '">'
+            : "Sem foto";
+        const ficha = [];
+        if (String(i.cor || "").trim()) ficha.push("<span>Cor <b>" + escapeHTML(String(i.cor).trim()) + "</b></span>");
+        if (String(i.tamanho || "").trim()) ficha.push("<span>Tamanho <b>" + escapeHTML(String(i.tamanho).trim()) + "</b></span>");
+        ficha.push("<span>Quantidade <b>" + escapeHTML(String(Math.max(0, Math.round(Number(i.quantidade) || 0)))) + "</b></span>");
+        const sub = Number(i.subtotal || 0);
+        return '<li class="av-p-item">' +
+            '<div class="av-p-foto">' + foto + "</div>" +
+            '<div class="av-p-info">' +
+              '<p class="av-p-nome">' + escapeHTML(String(i.nome || "Item sem nome")) + "</p>" +
+              '<p class="av-p-ficha">' + ficha.join(" ") + "</p>" +
+              (sub > 0 ? '<p class="av-p-valor">' + escapeHTML(money(sub)) + "</p>" : "") +
+            "</div>" +
+            "</li>";
+    }
+
+    function avPedidosPedido(p) {
+        const itens = Array.isArray(p.itens) ? p.itens : [];
+        const codigo = String(p.codigo || "");
+        const link = /^[A-Za-z0-9_-]{16,32}$/.test(codigo)
+            ? AV_SITE_ENDERECO + "/ir/" + encodeURIComponent(empresaId) + "/pedido/" + codigo
+            : "";
+        const total = Number(p.total || 0);
+        return '<li class="av-p-pedido">' +
+            '<div class="av-p-topo">' +
+              '<p class="av-p-quando">' + escapeHTML(avPedidosQuando(p.criado_em)) + "</p>" +
+              '<p class="av-p-resumo">' + escapeHTML(avPedidosPecas(p.pecas)) +
+                (total > 0 ? " · Total " + escapeHTML(money(total)) : "") + "</p>" +
+            "</div>" +
+            '<ul class="av-p-itens">' + itens.map(avPedidosItem).join("") + "</ul>" +
+            (link
+              ? '<a class="secondary av-p-abrir" href="' + escapeHTML(link) + '" target="_blank" rel="noopener">Abrir o pedido com as fotos</a>'
+              : "") +
+            "</li>";
+    }
+
+    function avPedidosMostrar(r) {
+        const corpo = document.getElementById("av-pedidos-corpo");
+        if (!corpo) return;
+        const lista = Array.isArray(r && r.pedidos) ? r.pedidos : [];
+        if (!lista.length) {
+            let proximo = "Quando um cliente finalizar a sacola no site, o pedido aparece aqui e chega no WhatsApp da loja, com a foto de cada peça.";
+            let botao = "";
+            if (!r || !r.tem_loja) {
+                proximo = "Sua loja ainda não está no site. Comece criando a loja, e os pedidos passam a chegar aqui.";
+                botao = "Criar minha loja no site";
+            } else if (!r.loja_publicada) {
+                proximo = "Sua loja está escondida, então ninguém consegue pedir. Abra os ajustes e marque “Mostrar a loja no site”.";
+                botao = "Abrir os ajustes da loja";
+            }
+            corpo.innerHTML = '<div class="av-p-vazio">' +
+                "<strong>Nenhum pedido pelo site ainda</strong>" +
+                "<p>" + escapeHTML(proximo) + "</p>" +
+                (botao ? '<button class="secondary" type="button" id="av-pedidos-ir-loja">' + escapeHTML(botao) + "</button>" : "") +
+                "</div>";
+            const ir = document.getElementById("av-pedidos-ir-loja");
+            if (ir) ir.addEventListener("click", function () { avPedidosFechar(); avLojaAbrir(); });
+            return;
+        }
+        const quantos = lista.length >= 60
+            ? "Aqui estão os 60 pedidos mais recentes, do mais novo para o mais antigo."
+            : (lista.length === 1 ? "1 pedido" : lista.length + " pedidos") + ", do mais novo para o mais antigo.";
+        corpo.innerHTML = '<p class="av-p-dica">' + escapeHTML(quantos) + "</p>" +
+            '<ol class="av-p-lista">' + lista.map(avPedidosPedido).join("") + "</ol>";
+        corpo.querySelectorAll(".av-p-foto img").forEach(function (img) {
+            const semFoto = function () {
+                const caixa = img.parentNode;
+                if (caixa) caixa.textContent = "Sem foto";
+            };
+            img.addEventListener("error", semFoto);
+            if (img.complete && img.naturalWidth === 0) semFoto();
+        });
+    }
+
+    async function avPedidosCarregar() {
+        if (avPedidosLendo) return;
+        const corpo = document.getElementById("av-pedidos-corpo");
+        const atualizar = document.getElementById("av-pedidos-atualizar");
+        avPedidosLendo = true;
+        if (atualizar) atualizar.disabled = true;
+        if (corpo && !corpo.querySelector(".av-p-lista")) {
+            corpo.innerHTML = '<p class="av-p-dica" role="status">Buscando os pedidos…</p>';
+        }
+        try {
+            const r = await api("pedidos_listar", {});
+            avPedidosMostrar(r);
+        } catch (erro) {
+            if (corpo) {
+                corpo.innerHTML = '<div class="av-p-vazio">' +
+                    "<strong>Não deu para abrir os pedidos agora</strong>" +
+                    "<p>" + escapeHTML(erro.message) + "</p>" +
+                    '<button class="secondary" type="button" id="av-pedidos-de-novo">Tentar de novo</button>' +
+                    "</div>";
+                const de = document.getElementById("av-pedidos-de-novo");
+                if (de) de.addEventListener("click", function () { avPedidosCarregar(); });
+            }
+        } finally {
+            avPedidosLendo = false;
+            if (atualizar) atualizar.disabled = false;
+        }
+    }
+
+    async function avPedidosAbrir() {
+        const m = avPedidosCaixa();
+        m.classList.add("open");
+        m.style.display = "flex";
+        m.setAttribute("aria-hidden", "false");
+        document.body.style.overflow = "hidden";
+        const x = document.getElementById("av-pedidos-x");
+        if (x) x.focus();
+        await avPedidosCarregar();
+    }
+
 
 `;
 
@@ -869,7 +1105,7 @@ export const REMENDOS = [
         }
         if (action === "edit") return openModal(product);`],
 
-  /* 8. a tela da loja aparece ao abrir a pagina */
+  /* 8. os botoes da loja e dos pedidos aparecem ao abrir a pagina */
   ['    try { avAtualizarBotaoDesfazer(); } catch (e) {}',
-   '    try { avAtualizarBotaoDesfazer(); } catch (e) {}\n    try { avLojaBotao(); } catch (e) {}'],
+   '    try { avAtualizarBotaoDesfazer(); } catch (e) {}\n    try { avLojaBotao(); } catch (e) {}\n    try { avPedidosBotao(); } catch (e) {}'],
 ];

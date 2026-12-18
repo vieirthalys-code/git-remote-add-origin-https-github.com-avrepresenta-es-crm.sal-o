@@ -57,6 +57,28 @@ marcar("produto invalido abre a vitrine em vez de quebrar",
 const g = await fetch(SITE + "/ir", { redirect: "manual" });
 marcar("o caminho /ir nao e tratado como loja", g.status === 404 || g.status === 302, g.status);
 
+/* o pedido com as fotos, aberto pela lista de pedidos do CRM */
+const CODIGO = "h-u1J5-HZT_vB2Zj";
+const i1 = await ir(`/ir/${FK}/pedido/${CODIGO}`);
+marcar("pedido: empresa com dominio proprio abre o pedido no dominio dela",
+  i1.status === 302 && i1.para === `https://fashionkids.catalogo.avtecnologias.com.br/pedido/${CODIGO}`, i1.status + " -> " + i1.para);
+const i2 = await ir(`/ir/${AV}/pedido/${CODIGO}`);
+marcar("pedido: empresa sem dominio proprio vai pelo caminho",
+  i2.status === 302 && i2.para === `${SITE}/av-representacoes/pedido/${CODIGO}`, i2.status + " -> " + i2.para);
+const i3 = await ir(`/ir/${AV}/pedido/x'%3Cscript`);
+marcar("pedido: codigo torto abre a vitrine, sem repassar o lixo",
+  i3.status === 302 && i3.para === `${SITE}/av-representacoes`, i3.status + " -> " + i3.para);
+
+/* a foto da peca, para a miniatura na lista de pedidos do CRM */
+const j1 = await ir(`/ir/${FK}/imagem/${PECA}`);
+marcar("foto: vai para a foto da peca no dominio da loja",
+  j1.status === 302 && j1.para === `https://fashionkids.catalogo.avtecnologias.com.br/imagem/${PECA}/0`, j1.status + " -> " + j1.para);
+const j2 = await fetch(SITE + `/ir/${AV}/imagem/${PECA}`);
+marcar("foto: seguindo o desvio, chega a imagem de verdade",
+  j2.status === 200 && /^image\//.test(j2.headers.get("content-type") || ""), j2.status + " " + j2.headers.get("content-type"));
+const j3 = await ir(`/ir/${AV}/imagem/nao-e-uuid`);
+marcar("foto: produto invalido responde 404, sem desviar", j3.status === 404 && !j3.para, String(j3.status));
+
 /* o resto do site continua igual */
 const h = await fetch(SITE + "/av-representacoes");
 marcar("a vitrine continua abrindo", h.status === 200, h.status);

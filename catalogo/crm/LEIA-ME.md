@@ -80,6 +80,37 @@ Do lado do banco quem atende é `crm_catalogo_loja_api` (arquivo
 criação, não pode repetir o de outra loja e não pode ser uma palavra
 reservada do site.
 
+## Pedidos do site
+
+O botão **Pedidos do site**, ao lado de **Minha loja no site**, lista os
+pedidos que os clientes finalizaram na sacola do site, do mais novo para o mais
+antigo (os 60 mais recentes). É o mesmo pedido que chega no WhatsApp da loja,
+para quem vai separar as peças:
+
+- quando chegou ("Hoje às 16:22", "Ontem às 09:10" ou a data), quantas peças
+  e o total;
+- cada peça com a foto pequena, o nome, a cor, o tamanho, a quantidade e o
+  valor; peça sem foto ou que já saiu do catálogo mostra "Sem foto";
+- **Abrir o pedido com as fotos**, que abre em outra aba a mesma página do
+  link que foi no WhatsApp, com as fotos grandes.
+
+Sem pedido nenhum, a tela diz o que falta: loja ainda não criada ou escondida
+leva direto para **Minha loja no site**; loja no ar só explica onde o pedido
+vai aparecer. Se o servidor recusar, a tela diz por quê e tem **Tentar de
+novo**. Não aparece código de pedido nem de produto na tela.
+
+Só lê. Qualquer pessoa logada na empresa vê, não só o administrador, porque
+quem separa a peça nem sempre é quem cadastra.
+
+As fotos e o link passam pelo site: `/ir/<empresa>/imagem/<produto>` e
+`/ir/<empresa>/pedido/<código>`. Esta página conhece a empresa, não o endereço
+da loja; quem traduz é o worker do catálogo.
+
+Do lado do banco quem atende é `crm_catalogo_pedidos_api`, com a ação
+`pedidos_listar`, e `crm_estoque_escalavel_api` passa essa ação para ela, do
+mesmo jeito do 07 (arquivo `catalogo/09-pedidos-no-crm.sql`, e o `-desfazer`
+para voltar atrás).
+
 ## Como o arquivo é alterado
 
 O `av-fix-catalogo.js` (75 KB) **não é reescrito**. O worker `av-agenda-tema`
@@ -112,6 +143,7 @@ python3 -m http.server 8799 --bind 127.0.0.1 &
 node verificar.mjs      # 33 conferências no navegador (a seção do cadastro)
 node edicao-rapida.mjs  # 57 conferências no navegador (os dois botões)
 node loja.mjs           # 57 conferências no navegador (a tela da loja)
+node pedidos.mjs        # 72 conferências no navegador (Pedidos do site)
 node gerar.mjs          # escreve novo-trecho.txt e mostra a impressão digital
 ```
 
@@ -129,6 +161,14 @@ if (action === \"edit\") return openModal(product);"]
 
 e a linha `const AV_EST_REMENDOS`. Como troca o bloco inteiro, aplicar de novo
 não acumula remendo.
+
+A frase da âncora aparece **duas vezes** dentro do próprio trecho (no começo e
+no fim do remendo 7, que termina com a mesma linha). Isso é esperado; o que
+não pode é ela aparecer fora da região. Na publicação, a região que está no ar
+é conferida pela impressão digital do trecho gerado a partir do
+`remendos.mjs` do último commit, mais a quebra de linha final; só depois o
+trecho novo entra, e de novo conferido pela impressão digital e pelo tamanho
+final do worker.
 
 Para voltar atrás, o worker guarda versões: basta reimplantar a anterior pelo
 painel da Cloudflare.
@@ -168,3 +208,15 @@ Em 17/12/2026, com o conserto do logo publicado: o arquivo que o CRM serve é
 360.955 para 363.603 caracteres; antes de publicar, o pedaço trocado foi
 conferido pela impressão digital, de um lado e do outro, e a troca só sairia
 se as duas batessem.
+
+Em 18/12/2026, com **Pedidos do site** publicado: o arquivo que o CRM serve é
+**byte a byte** o mesmo que passou nas 219 conferências (33 + 57 + 57 + 72,
+`sha256 bd2515d4…`), com o cabeçalho `x-av-remendo: catalogo-precos-v1` — as
+oito âncoras casaram. O worker foi de 363.603 para 377.189 caracteres, e as
+duas ligações continuaram no lugar. No banco, `crm_catalogo_pedidos_api` ficou
+com a mesma impressão do ensaio local (`md5 0c943273…`) e a porta do CRM
+ganhou o desvio uma vez só (9.397 → 9.509 caracteres); com token errado, as
+duas respondem `NAO_AUTORIZADO`. No site, `/ir/<empresa>/pedido/<código>` e
+`/ir/<empresa>/imagem/<produto>` da Fashion Kids responderam 302 para o
+endereço próprio da loja, e seguindo chegam na página do pedido (200) e na
+foto (200, `image/jpeg`). A tela não foi aberta logada no CRM de verdade.

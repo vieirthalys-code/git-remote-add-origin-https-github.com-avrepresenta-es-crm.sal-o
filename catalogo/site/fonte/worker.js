@@ -229,7 +229,10 @@ export default {
 
     /* Atalho vindo do CRM: /ir/<empresa>/<produto> abre a peça no site da loja
        daquela empresa. O CRM conhece a empresa, não o apelido da loja, então
-       quem traduz é aqui. Vale de qualquer endereço, antes de resolver a loja. */
+       quem traduz é aqui. Vale de qualquer endereço, antes de resolver a loja.
+       Também /ir/<empresa>/pedido/<codigo> (o pedido com as fotos) e
+       /ir/<empresa>/imagem/<produto> (a foto da peça, para a lista de pedidos
+       do CRM). */
     if (url.pathname === "/ir" || url.pathname.startsWith("/ir/")) {
       const partes = url.pathname.split("/").filter(Boolean).slice(1);
       const empresa = (partes[0] || "").toLowerCase();
@@ -240,6 +243,18 @@ export default {
       }
       const proprio = Object.keys(dominios).find((d) => dominios[d] === apelido);
       const destino = proprio ? "https://" + proprio : url.origin + "/" + apelido;
+      if (partes[1] === "pedido") {
+        const codigo = partes[2] || "";
+        return Response.redirect(destino + (CODIGO_VALIDO.test(codigo) ? "/pedido/" + codigo : ""), 302);
+      }
+      if (partes[1] === "imagem") {
+        const foto = partes[2] || "";
+        if (!UUID_VALIDO.test(foto)) return new Response(null, { status: 404 });
+        return new Response(null, {
+          status: 302,
+          headers: { location: destino + "/imagem/" + foto.toLowerCase() + "/0", "cache-control": "public, max-age=86400" }
+        });
+      }
       const peca = UUID_VALIDO.test(produto) ? "/produto/" + produto : "";
       return Response.redirect(destino + peca, 302);
     }

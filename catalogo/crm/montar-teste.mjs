@@ -34,6 +34,21 @@ let LOJA = SEM_LOJA ? null : {
   cores:{ tinta:"#20201e", fundo:"#f6f5f2", destaque:"#2b6e93" }
 };
 const responder = (o) => new Response(JSON.stringify(o), { status:200, headers:{ "content-type":"application/json" } });
+/* Pedidos do site: ?pedidos=vazio | sem-loja | escondida | erro muda a resposta. */
+const PEDIDOS_MODO = new URLSearchParams(location.search).get("pedidos") || "";
+const AGORA = Date.now();
+window.__pedidos = [
+  { codigo:"Abc123Def456Ghi7", criado_em:new Date(AGORA - 60000).toISOString(), total:"139.70", pecas:3,
+    itens:[ { produto_id:"11111111-2222-4333-8444-555555555555", nome:"Vestido Floral", cor:"Rosa", tamanho:"4",
+              quantidade:2, subtotal:"99.80" },
+            { produto_id:"66666666-7777-4888-8999-000000000000", nome:"Sandália", cor:"Preto", tamanho:"36",
+              quantidade:1, subtotal:"39.90" } ] },
+  { codigo:"Zyx987Wvu654Tsr3", criado_em:new Date(AGORA - 86400000).toISOString(), total:"49.90", pecas:1,
+    itens:[ { produto_id:"aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee", nome:"Camiseta Listrada", cor:"Azul", tamanho:"M",
+              quantidade:1, subtotal:"49.90" } ] },
+  { codigo:"h-u1J5-HZT_vB2Zj", criado_em:"2026-12-10T19:22:00.000Z", total:"0", pecas:1,
+    itens:[ { produto_id:null, nome:"Peça <b>apagada</b>", cor:"", tamanho:"", quantidade:1, subtotal:"0" } ] }
+];
 window.fetch = async (url, opt) => {
   const corpo = JSON.parse(opt.body);
   window.__envios.push(corpo);
@@ -54,6 +69,13 @@ window.fetch = async (url, opt) => {
     return responder({ ok:true, existe:true, pode_editar:true,
       mensagem: antes ? "Ajustes da loja salvos." : "Loja criada no site.",
       loja: LOJA, whatsapp: "5511999999999" });
+  }
+  if (corpo.acao === "pedidos_listar") {
+    if (PEDIDOS_MODO === "erro")
+      return new Response(JSON.stringify({ ok:false, erro:"NAO_AUTORIZADO" }), { status:200, headers:{ "content-type":"application/json" } });
+    return responder({ ok:true, tem_loja: PEDIDOS_MODO !== "sem-loja",
+      loja_publicada: PEDIDOS_MODO !== "sem-loja" && PEDIDOS_MODO !== "escondida",
+      pedidos: PEDIDOS_MODO ? [] : window.__pedidos });
   }
   return responder({ ok:true });
 };

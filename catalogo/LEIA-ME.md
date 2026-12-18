@@ -87,9 +87,9 @@ só delas e tirar o `USAGE` no `public` — é só pedir.
 ## Como o site conversa com o banco
 
 O site **não passa pelo n8n**. Ele fala direto com o Postgres do Cloudfy por
-TCP, e só pode chamar três funções — nada mais. O papel `crm_catalogo_site`
+TCP, e só pode chamar quatro funções — nada mais. O papel `crm_catalogo_site`
 não enxerga nenhuma tabela: se alguém puser a mão na senha dele, não consegue
-ler produto, cliente nem pedido, só o que as três funções devolvem.
+ler produto, cliente nem pedido, só o que as quatro funções devolvem.
 
 Preço de custo e margem nunca saem do banco: a função da vitrine não
 seleciona `custo_medio`.
@@ -137,7 +137,7 @@ comeca com um "Como rodar" dizendo quais portas subir e com quais variaveis.
 | --- | --- | --- |
 | `navegar.mjs` | 20 | vitrine, busca, filtro, produto, sacola e pedido (rodou também contra um PostgreSQL de verdade com os produtos reais) |
 | `sem-whatsapp.mjs` | 13 | loja sem número de WhatsApp |
-| `atalho-do-crm.mjs` | 8 | o atalho `/ir/<empresa>/<produto>` do botão "Ver no site" do CRM |
+| `atalho-do-crm.mjs` | 14 | os atalhos `/ir/<empresa>/...` que o CRM usa: a peça ("Ver no site"), o pedido com fotos e a foto de cada peça |
 | `marca-e-carrinho.mjs` | 26 | logo, botão da sacola, tons das faixas e tamanho dos alvos de toque |
 | `voltar-e-escolher.mjs` | 22 | caminho de volta à vitrine e escolha de cor e tamanho |
 | `cabecalho-e-banner.mjs` | 30 | cabeçalho (recado, menu, lupa, sacola) e a foto da capa, no computador e no celular |
@@ -145,8 +145,9 @@ comeca com um "Como rodar" dizendo quais portas subir e com quais variaveis.
 | `rodape.mjs` | 22 | rodapé de quatro colunas no computador, tablet, celular e loja sem WhatsApp |
 | `menu.mjs` | 20 | menu fixo (Início, Homens, Mulheres, Sapatos, Ofertas), tópico vazio, endereço próprio na raiz |
 | `botoes-e-interface.mjs` | 46 | todos os botões da sacola em peça com cor e tamanho, confirmação, aviso com Desfazer, esqueleto, sacola vazia |
+| `pedido.mjs` | 41 | o link do pedido na mensagem do WhatsApp e a página com as fotos: itens, ficha, total, celular, link repetido, link errado |
 
-São 225 ao todo. Sem rolagem na horizontal no computador nem no celular, sem
+São 272 ao todo. Sem rolagem na horizontal no computador nem no celular, sem
 erro de JavaScript, sacola sempre reconferida no servidor, pedido repetido não
 vira dois, e isolamento entre lojas testado nos dois sentidos.
 
@@ -228,6 +229,36 @@ A sacola não pede nome nem observação. O resumo tem só Itens, Total e o bot�
 preto "Finalizar pedido", que abre o WhatsApp da loja com as peças e o total
 escritos; a loja já sabe quem é pelo número de quem mandou. O servidor continua
 aceitando `nome` e `observacao`, caso um dia voltem para a tela.
+
+## Pedido com fotos, para a loja separar
+
+A mensagem que o cliente manda pelo WhatsApp termina com um link:
+
+> As fotos de cada peça estão neste link:
+> https://fashionkids.catalogo.avtecnologias.com.br/pedido/<código>
+
+O link abre uma página com cada peça do pedido: a foto grande, o nome, a cor, o
+tamanho, a quantidade e o valor, e o total no fim. É para a dona da loja abrir,
+olhar a foto e separar, sem precisar procurar qual produto é pelo nome. A
+página leva a foto da primeira peça para a pré-visualização do link no
+WhatsApp.
+
+- O código tem 16 letras e números sorteados (`codigo_link`, criado pelo banco
+  em `08-pedido-com-fotos.sql`), então não dá para adivinhar o pedido de outra
+  pessoa trocando um número. A página não entra no Google (`noindex`) e não
+  fica guardada em cache.
+- Pedido repetido não vira dois: a sacola manda uma chave sorteada no
+  navegador, e o mesmo clique repetido devolve o mesmo link. Duas pessoas com
+  a sacola igual geram pedidos diferentes.
+- Peça que saiu do catálogo depois do pedido continua listada, com o quadro
+  "Sem foto".
+- O mesmo pedido aparece no CRM, no botão **Pedidos do site** da página de
+  produtos (`catalogo/crm/LEIA-ME.md`). O CRM não sabe o endereço da loja, só
+  a empresa, por isso usa `/ir/<empresa>/pedido/<código>` e
+  `/ir/<empresa>/imagem/<produto>`, que o site traduz para o endereço certo.
+
+Para desfazer o banco: `08-pedido-com-fotos-desfazer.sql` (os links já
+enviados deixam de abrir; os pedidos e as peças ficam).
 
 ## Sistema de interface
 
