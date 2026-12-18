@@ -134,7 +134,10 @@ Como ligar:
   estiver na tela de início. No Safari, abrir a página de produtos, tocar em
   Compartilhar, **Adicionar à Tela de Início**. Abrir pelo ícone novo, entrar
   de novo com o login (o ícone tem a própria memória) e seguir os mesmos
-  passos do Android.
+  passos do Android. Se o quadro disser que as notificações estão
+  bloqueadas (tocaram em "Não Permitir" uma vez e o iPhone não pergunta de
+  novo): Ajustes, Notificações, **CRM Vendas**, ligar **Permitir
+  Notificações**; fechar o CRM de vez, abrir pelo ícone e ligar de novo.
 
 Cada aparelho liga o seu. **Desligar o aviso neste aparelho** tira só aquele.
 Se a pessoa bloqueou as notificações, o quadro explica onde liberar no
@@ -345,9 +348,10 @@ Em 18/12/2026, com o **aviso no celular** publicado, em três partes:
   `/av-cat-precos.js?v=20261213-cat5-rg9wv2`, que é byte a byte o arquivo
   remendado que passou em 33 + 57 + 57 + 72 + 49 conferências. O
   `/av-app.webmanifest` do `av-downloads` continuou igual.
-- Falta a prova final, que só o aparelho da Flávia dá: ligar o aviso e tocar
-  em **Mandar um aviso de teste**. O navegador sem tela usado nos testes
-  sempre nega permissão de notificação.
+- A prova final veio do iPhone da Fashion Kids, em 18/12/2026 às 17h19: o
+  quadro deu primeiro "bloqueado"; liberado em Ajustes, Notificações, CRM
+  Vendas, o aparelho ficou gravado em `crm_catalogo_avisos` ("iPhone ·
+  Safari", serviço da Apple) e o aviso de teste saiu três segundos depois.
 
 Para desfazer: reimplantar a versão 86 do `av-agenda-tema` pelo painel da
 Cloudflare (ou tirar o bloco de `rotas.js`, as duas linhas que chamam
