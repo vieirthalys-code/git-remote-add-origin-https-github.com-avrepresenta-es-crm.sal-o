@@ -10,7 +10,7 @@
    avAvisosRota e avAvisosCabeca. */
 const AV_AVISOS_PAGINA = /^\/catalogo(\.html)?$/;
 const AV_AVISOS_CABECA = '<link rel="manifest" href="/av-avisos-app.webmanifest">'
-  + '<link rel="apple-touch-icon" href="/av-avisos-180.png">'
+  + '<link rel="apple-touch-icon" href="/av-avisos-180.png?v=2">'
   + '<meta name="apple-mobile-web-app-capable" content="yes">'
   + '<meta name="mobile-web-app-capable" content="yes">'
   + '<meta name="apple-mobile-web-app-title" content="CRM Vendas">';

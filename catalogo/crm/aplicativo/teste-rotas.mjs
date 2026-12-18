@@ -142,6 +142,12 @@ console.log("\n-- arquivos do aplicativo");
   const r3 = await chamar("/av-avisos-192.png");
   const r4 = await chamar("/av-avisos-192.png");
   confere("icone: serve igual duas vezes seguidas", Buffer.from(await r3.arrayBuffer()).equals(Buffer.from(await r4.arrayBuffer())));
+  /* os icones vao com ?v=2 para o celular buscar a logo nova */
+  for (const nome of ["av-avisos-180.png", "av-avisos-192.png", "av-avisos-512.png", "av-avisos-selo.png"]) {
+    const r5 = await chamar("/" + nome + "?v=2");
+    confere(nome + "?v=2: o mesmo arquivo", r5.status === 200 && Buffer.from(await r5.arrayBuffer()).equals(arquivo(nome)));
+  }
+  confere("manifesto: icones com ?v=2 e fundo branco", mj.icons.length === 3 && mj.icons.every((i) => /^[/]av-avisos-(192|512)[.]png[?]v=2$/.test(i.src)) && mj.background_color === "#ffffff", mj.icons);
   for (const velho of ["/av-app.webmanifest", "/av-app-192.png", "/api/avisos-teste"]) {
     const rv = await chamar(velho);
     confere("nome que e de outro worker fica com a origem: " + velho, rv.status === 404 && (await rv.text()) === "da origem");
@@ -158,7 +164,7 @@ console.log("\n-- manifesto na pagina");
 {
   const cat = await (await chamar("/catalogo.html")).text();
   confere("produtos: tem o manifesto", cat.includes('<link rel="manifest" href="/av-avisos-app.webmanifest">'));
-  confere("produtos: tem o icone do iPhone", cat.includes('<link rel="apple-touch-icon" href="/av-avisos-180.png">'));
+  confere("produtos: tem o icone do iPhone", cat.includes('<link rel="apple-touch-icon" href="/av-avisos-180.png?v=2">'));
   confere("produtos: o tema continua entrando", cat.includes("<style>.tema{}</style>"));
   confere("produtos: manifesto uma vez so", vezes(cat, 'rel="manifest"') === 1);
   const v = (cat.match(/<script src="\/av-cat-precos\.js\?v=([^"]+)"/) || [])[1];

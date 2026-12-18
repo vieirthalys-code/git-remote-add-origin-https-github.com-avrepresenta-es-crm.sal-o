@@ -16,8 +16,8 @@ self.addEventListener("push", function (evento) {
   var opcoes = {
     body: String(d.texto || "").slice(0, 400),
     tag: String(d.marca || "av-pedido").slice(0, 64),
-    icon: "/av-avisos-192.png",
-    badge: "/av-avisos-selo.png",
+    icon: "/av-avisos-192.png?v=2",
+    badge: "/av-avisos-selo.png?v=2",
     lang: "pt-BR",
     data: { link: linkSeguro(d.link) }
   };

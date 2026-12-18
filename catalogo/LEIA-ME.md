@@ -290,7 +290,10 @@ enviados deixam de abrir; os pedidos e as peças ficam).
 
 Além da mensagem no WhatsApp, o pedido novo pode chegar como notificação de
 aplicativo no celular de quem cuida da loja. O aparelho é ligado no CRM, em
-**Pedidos do site** (passo a passo e detalhes em `catalogo/crm/LEIA-ME.md`).
+**Pedidos do site**, ou pelo cartão que aparece sozinho no alto da página de
+produtos quando o CRM é aberto no celular: um toque em **Ativar aviso** e
+outro em **Permitir** (passo a passo e detalhes em `catalogo/crm/LEIA-ME.md`).
+Na tela de início, o CRM aparece com o ícone da AV (fundo branco, AV laranja).
 Aqui no site fica só o envio: depois de gravar o pedido, o worker pega os
 aparelhos daquela empresa (`10-avisos-no-celular.sql`), cifra o aviso para
 cada um com a chave do segredo `AVISO_CHAVE` e manda. Se o envio falhar, o

@@ -143,6 +143,39 @@ Cada aparelho liga o seu. **Desligar o aviso neste aparelho** tira só aquele.
 Se a pessoa bloqueou as notificações, o quadro explica onde liberar no
 navegador em vez de mostrar um botão que não funcionaria.
 
+**O aviso se oferece sozinho.** Apple e Google não deixam nenhum site ligar
+notificação sem a pessoa tocar em Permitir uma vez no aparelho. Por isso o CRM
+faz o resto sozinho, ao abrir a página de produtos:
+
+- Aparelho que já deu a permissão: o aviso liga (ou religa) sem perguntar
+  nada e sem mostrar nada. Serve também para o aparelho que perdeu a inscrição
+  (troca de chave, serviço de entrega que esqueceu o aparelho).
+- Celular sem a permissão: aparece um cartão logo abaixo do título,
+  **Aviso de pedido no celular**, com **Ativar aviso** e **Agora não**. Um
+  toque em Ativar, depois em Permitir, e pronto; o cartão diz "Aviso ligado
+  neste celular" e some em 6 segundos.
+- iPhone no Safari (fora da tela de início): o cartão ensina a pôr o CRM na
+  tela de início.
+- Celular com as notificações bloqueadas: o cartão dá o caminho para liberar
+  (iPhone: Ajustes, Notificações, CRM Vendas; Android: ícone ao lado do
+  endereço, Permissões, Notificações).
+- **Agora não** (ou **Entendi**) esconde o cartão por 3 dias naquele aparelho.
+  Quem tocou em **Desligar o aviso neste aparelho** não é religado sozinho
+  nem vê o cartão de novo; para voltar, liga em **Pedidos do site**.
+- No computador não aparece cartão; lá continua pelo quadro em Pedidos do
+  site.
+
+**Ícone da tela de início.** O CRM na tela de início usa o ícone da AV: fundo
+branco e o AV laranja da logo (180 px no iPhone, 192 e 512 no Android, com
+folga para o recorte redondo). O selo pequeno da notificação é o AV em branco.
+O endereço dos ícones leva `?v=2` para o celular não reaproveitar o antigo.
+Quem já tinha o CRM na tela de início continua com o ícone velho, porque o
+iPhone guarda o ícone na hora em que ele é adicionado: para trocar, apagar o
+ícone antigo, abrir a página de produtos no Safari e adicionar de novo. O
+ícone novo começa sem a permissão, então o cartão aparece e é só tocar em
+**Ativar aviso** de novo. O ícone e o manifesto só vão na página de produtos:
+é dela que se adiciona.
+
 Por dentro:
 
 - O banco guarda os aparelhos em `crm_catalogo_avisos`
@@ -248,10 +281,10 @@ node verificar.mjs      # 33 conferências no navegador (a seção do cadastro)
 node edicao-rapida.mjs  # 57 conferências no navegador (os dois botões)
 node loja.mjs           # 67 conferências no navegador (a tela da loja)
 node pedidos.mjs        # 72 conferências no navegador (Pedidos do site)
-node avisos.mjs         # 49 conferências no navegador (o quadro do aviso)
+node avisos.mjs         # 92 conferências no navegador (o quadro e o cartão do aviso)
 node fotos-cor.mjs      # 98 conferências no navegador (foto de cada cor)
 node aplicativo/montar.mjs       # monta o bloco do av-agenda-tema
-node aplicativo/teste-rotas.mjs  # 60 conferências das rotas do aviso
+node aplicativo/teste-rotas.mjs  # 65 conferências das rotas do aviso
 node gerar.mjs          # escreve novo-trecho.txt e mostra a impressão digital
 ```
 
@@ -433,3 +466,20 @@ pelo quadrado da cor. Esperei 40 segundos: a página passou a pedir
 `/av-cat-precos.js?v=20261213-cat5-r1j1jmrx`, e as três buscas vieram byte a
 byte com o arquivo testado (`d27e70dc…`, 167.679 bytes): 33 + 57 + 67 + 72 +
 49 + 98, mais as 60 das rotas. Para desfazer, reimplantar a versão 94.
+
+Depois ela pediu "uma logo bonita" na tela de início e as notificações "já
+ativas automaticamente em todos os celulares": versão 96 do `av-agenda-tema`,
+em 18/12/2026 às 21h20 UTC (18h20 em Brasília), trocando as duas regiões
+que são minhas numa publicação só: o bloco do aplicativo (ícones novos,
+`?v=2`, fundo branco no manifesto) e a lista de remendos (o cartão que oferece
+o aviso e a religação sozinha). Ensaiada antes em worker falso (17
+conferências, inclusive com as regiões na ordem trocada). Lido de volta, o
+worker no ar é byte a byte o montado (sha `5c24c401…`, 464.378 caracteres),
+com as mesmas ligações e o segredo herdado. No ar: os quatro ícones com `?v=2`,
+o manifesto e o arquivo do aviso iguais byte a byte aos do repositório;
+`/av-avisos-teste` sem login continua 401; a página de produtos tem o ícone
+`/av-avisos-180.png?v=2` e passou a pedir
+`/av-cat-precos.js?v=20261213-cat5-rif2wlf`, e as três buscas vieram byte a
+byte com o arquivo testado (177.013 bytes): 33 + 57 + 67 + 72 + 92 + 98, mais
+as 65 das rotas. A tela não foi aberta logada no CRM de verdade. Para
+desfazer, reimplantar a versão 95.

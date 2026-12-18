@@ -1107,7 +1107,29 @@ const AJUDANTES = `
        tela de inicio (exigencia da Apple). */
     const AV_AVISOS_CHAVE = "BCf9TCrNFM2P3180x8COFHFF5ka-TApefJse02yT5CZ6Xjgn8shODc1e7J-oQH4-caEz8ZM6CopbQGjJUq752hU";
     const AV_AVISOS_ESCOPO = "/av-avisos/";
+    const AV_AVISOS_ADIADO = "av-avisos-adiado";
+    const AV_AVISOS_DESLIGOU = "av-avisos-desligou";
     let avAvisosOcupado = false;
+    let avAvisosAutoPromessa = null;
+    let avAvisosCartaoRelogio = null;
+
+    /* Lembretes deste aparelho, por empresa: "Agora não" (fica 3 dias sem
+       oferecer) e "desligou" (quem desligou o aviso aqui nao e religado
+       sozinho). */
+    function avAvisosChave(nome) { return nome + ":" + empresaId; }
+    function avAvisosGuardado(nome) {
+        try { return localStorage.getItem(avAvisosChave(nome)) || ""; } catch (e) { return ""; }
+    }
+    function avAvisosGuardar(nome, valor) {
+        try {
+            if (valor) localStorage.setItem(avAvisosChave(nome), String(valor));
+            else localStorage.removeItem(avAvisosChave(nome));
+        } catch (e) {}
+    }
+    function avAvisosAdiado() {
+        const quando = Number(avAvisosGuardado(AV_AVISOS_ADIADO)) || 0;
+        return quando > 0 && Date.now() - quando < 3 * 86400000;
+    }
 
     function avAvisosSuporte() {
         return Boolean(window.isSecureContext && navigator.serviceWorker && window.PushManager && window.Notification);
@@ -1116,6 +1138,18 @@ const AJUDANTES = `
     function avAvisosEhIphone() {
         const ua = navigator.userAgent || "";
         return /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+    }
+
+    function avAvisosEhCelular() {
+        return avAvisosEhIphone() || /Android|Mobile/.test(navigator.userAgent || "");
+    }
+
+    function avAvisosComoLiberar() {
+        if (avAvisosEhIphone())
+            return "As notificações do CRM estão bloqueadas neste iPhone. Para liberar, abra Ajustes, Notificações, CRM Vendas e ligue Permitir Notificações. Depois abra o CRM de novo.";
+        if (/Android/.test(navigator.userAgent || ""))
+            return "As notificações do CRM estão bloqueadas neste celular. Para liberar, toque no ícone ao lado do endereço do site, depois em Permissões, e ligue Notificações. Depois abra o CRM de novo.";
+        return "As notificações do CRM estão bloqueadas neste aparelho. Libere nas configurações do navegador, em Notificações, e abra esta tela de novo.";
     }
 
     function avAvisosNaTelaDeInicio() {
@@ -1215,7 +1249,7 @@ const AJUDANTES = `
         } else if (estado === "sem-suporte") {
             texto = "Este navegador não mostra notificações. No celular Android, abra o CRM pelo Chrome; no iPhone, pela tela de início.";
         } else if (estado === "bloqueado") {
-            texto = "As notificações do CRM estão bloqueadas neste aparelho. Libere nas configurações do navegador, em Notificações, e abra esta tela de novo.";
+            texto = avAvisosComoLiberar();
         } else if (estado === "ligado") {
             const outros = Math.max(0, Number(e.outros) || 0);
             texto = "Cada pedido novo do site chega neste aparelho como notificação, mesmo com o CRM fechado." +
@@ -1248,6 +1282,12 @@ const AJUDANTES = `
 
     async function avAvisosPreparar() {
         if (!document.getElementById("av-avisos")) return;
+        /* Se a abertura do CRM ainda esta ligando o aviso sozinha, espera,
+           para nao guardar o mesmo aparelho duas vezes. */
+        if (avAvisosAutoPromessa) {
+            avAvisosMostrar("carregando");
+            try { await avAvisosAutoPromessa; } catch (e) {}
+        }
         if (!avAvisosSuporte()) {
             const iphone = avAvisosEhIphone();
             avAvisosMostrar(iphone && !avAvisosNaTelaDeInicio() ? "iphone" : iphone ? "iphone-antigo" : "sem-suporte");
@@ -1269,41 +1309,50 @@ const AJUDANTES = `
         }
     }
 
+    /* Pede a permissao, inscreve e guarda no CRM. Tem que ser chamada direto
+       do toque: a pergunta do aparelho precisa ser o primeiro passo. */
+    async function avAvisosAtivar() {
+        let permissao = Notification.permission;
+        if (permissao !== "granted") permissao = await Notification.requestPermission();
+        if (permissao === "denied") return { estado: "bloqueado" };
+        if (permissao !== "granted") return { estado: "desligado", recado: "Para ligar, toque em Permitir quando o aparelho perguntar." };
+        let sub = null;
+        try {
+            const atual = await avAvisosInscricaoAtual(true);
+            if (!atual.reg) throw new Error("sem registro");
+            sub = atual.sub || await atual.reg.pushManager.subscribe({
+                userVisibleOnly: true, applicationServerKey: avAvisosBytes(AV_AVISOS_CHAVE)
+            });
+        } catch (e) {
+            return {
+                estado: "desligado", tom: "erro",
+                recado: e && e.name === "NotAllowedError"
+                    ? "O aparelho não deu permissão para notificações."
+                    : "O serviço de notificações do aparelho não respondeu. Tente de novo em instantes."
+            };
+        }
+        const r = await api("avisos_ligar", { inscricao: avAvisosInscricao(sub), aparelho: avAvisosAparelho() });
+        avAvisosGuardar(AV_AVISOS_DESLIGOU, "");
+        avAvisosGuardar(AV_AVISOS_ADIADO, "");
+        return { estado: "ligado", outros: Number(r.aparelhos || 0) - 1 };
+    }
+
     async function avAvisosLigar() {
         if (avAvisosOcupado) return;
         avAvisosOcupado = true;
         avAvisosBotoes(false);
         avAvisosRecado("Ligando…");
         try {
-            /* A pergunta do aparelho precisa sair direto do toque. */
-            let permissao = Notification.permission;
-            if (permissao !== "granted") permissao = await Notification.requestPermission();
-            if (permissao === "denied") { avAvisosMostrar("bloqueado"); return; }
-            if (permissao !== "granted") {
-                avAvisosMostrar("desligado", { recado: "Para ligar, toque em Permitir quando o aparelho perguntar." });
-                return;
-            }
-            let sub = null;
-            try {
-                const atual = await avAvisosInscricaoAtual(true);
-                if (!atual.reg) throw new Error("sem registro");
-                sub = atual.sub || await atual.reg.pushManager.subscribe({
-                    userVisibleOnly: true, applicationServerKey: avAvisosBytes(AV_AVISOS_CHAVE)
+            const x = await avAvisosAtivar();
+            if (x.estado === "ligado") {
+                avAvisosMostrar("ligado", {
+                    outros: x.outros,
+                    recado: "Pronto, aviso ligado. Mande um teste para ver como chega.", tom: "ok"
                 });
-            } catch (e) {
-                avAvisosMostrar("desligado", {
-                    recado: e && e.name === "NotAllowedError"
-                        ? "O aparelho não deu permissão para notificações."
-                        : "O serviço de notificações do aparelho não respondeu. Tente de novo em instantes.",
-                    tom: "erro"
-                });
-                return;
+                avAvisosCartaoFechar();
+            } else {
+                avAvisosMostrar(x.estado, x);
             }
-            const r = await api("avisos_ligar", { inscricao: avAvisosInscricao(sub), aparelho: avAvisosAparelho() });
-            avAvisosMostrar("ligado", {
-                outros: Number(r.aparelhos || 0) - 1,
-                recado: "Pronto, aviso ligado. Mande um teste para ver como chega.", tom: "ok"
-            });
         } catch (erro) {
             avAvisosMostrar("desligado", { recado: "Não deu para ligar agora. " + (erro && erro.message ? erro.message : ""), tom: "erro" });
         } finally {
@@ -1358,6 +1407,7 @@ const AJUDANTES = `
             const atual = await avAvisosInscricaoAtual(false);
             const endpoint = atual.sub ? atual.sub.endpoint : "";
             await api("avisos_desligar", { endpoint: endpoint });
+            avAvisosGuardar(AV_AVISOS_DESLIGOU, "1");
             if (atual.sub) { try { await atual.sub.unsubscribe(); } catch (e) {} }
             avAvisosMostrar("desligado", { recado: "Aviso desligado neste aparelho.", tom: "ok" });
         } catch (erro) {
@@ -1365,6 +1415,142 @@ const AJUDANTES = `
         } finally {
             avAvisosOcupado = false;
             avAvisosBotoes(true);
+        }
+    }
+
+    /* Ao abrir o CRM. Com a permissao ja dada neste aparelho, o aviso liga
+       sozinho, sem perguntar nada. No celular sem a permissao, o aviso se
+       oferece num cartao no alto da pagina: um toque em Ativar e o aparelho
+       pergunta uma vez (Apple e Google nao deixam ligar sem esse toque). */
+    function avAvisosAutomatico() {
+        if (!avAvisosAutoPromessa) avAvisosAutoPromessa = avAvisosAutoRodar().catch(function () {});
+        return avAvisosAutoPromessa;
+    }
+
+    async function avAvisosAutoRodar() {
+        if (!empresaId || !tenantToken) return;
+        const celular = avAvisosEhCelular();
+        if (!avAvisosSuporte()) {
+            if (celular && avAvisosEhIphone() && !avAvisosNaTelaDeInicio() && !avAvisosAdiado()) avAvisosCartao("iphone");
+            return;
+        }
+        if (avAvisosGuardado(AV_AVISOS_DESLIGOU)) return;
+        const permissao = Notification.permission;
+        if (permissao === "denied") {
+            if (celular && !avAvisosAdiado()) avAvisosCartao("bloqueado");
+            return;
+        }
+        if (permissao !== "granted") {
+            if (celular && !avAvisosAdiado()) avAvisosCartao("perguntar");
+            return;
+        }
+        const atual = await avAvisosInscricaoAtual(true);
+        let sub = atual.sub;
+        if (!sub) {
+            try {
+                if (!atual.reg) throw new Error("sem registro");
+                sub = await atual.reg.pushManager.subscribe({
+                    userVisibleOnly: true, applicationServerKey: avAvisosBytes(AV_AVISOS_CHAVE)
+                });
+            } catch (e) {
+                /* O iPhone so inscreve depois de um toque. */
+                if (celular && !avAvisosAdiado()) avAvisosCartao("perguntar");
+                return;
+            }
+        }
+        const r = await api("avisos_estado", { endpoint: sub.endpoint });
+        if (!r.este_aparelho) await api("avisos_ligar", { inscricao: avAvisosInscricao(sub), aparelho: avAvisosAparelho() });
+    }
+
+    function avAvisosCartaoEstilo() {
+        if (document.getElementById("av-avisos-cartao-estilo")) return;
+        const s = document.createElement("style");
+        s.id = "av-avisos-cartao-estilo";
+        s.textContent =
+            "#av-avisos-cartao{box-sizing:border-box;max-width:100%;border:1px solid #d9e2f3;border-radius:10px;background:#f5f8fe;padding:12px 14px;margin:0 0 16px;display:flex;flex-direction:column;gap:8px}" +
+            "#av-avisos-cartao[data-estado=ligado]{border-color:#bfe0cb;background:#eef8f2}" +
+            "#av-avisos-cartao h2{margin:0;font-size:15px!important;font-weight:700!important;line-height:1.3;color:#20201e}" +
+            "#av-avisos-cartao p{margin:0;font-size:13px;line-height:1.45;color:#4a4943;overflow-wrap:anywhere}" +
+            "#av-avisos-cartao .av-ac-botoes{display:flex;flex-wrap:wrap;gap:8px}" +
+            "#av-avisos-cartao .av-ac-recado:empty{display:none}" +
+            "#av-avisos-cartao .av-ac-recado[data-tom=erro]{color:#a1321f}";
+        document.head.appendChild(s);
+    }
+
+    function avAvisosCartaoFechar() {
+        clearTimeout(avAvisosCartaoRelogio);
+        const c = document.getElementById("av-avisos-cartao");
+        if (c) c.remove();
+    }
+
+    function avAvisosCartaoAdiar() {
+        avAvisosGuardar(AV_AVISOS_ADIADO, String(Date.now()));
+        avAvisosCartaoFechar();
+    }
+
+    function avAvisosCartao(estado, extra) {
+        const e = extra || {};
+        let c = document.getElementById("av-avisos-cartao");
+        if (!c) {
+            const cabeca = document.querySelector(".content .page-head");
+            if (!cabeca || !cabeca.parentNode) return;
+            avAvisosCartaoEstilo();
+            c = document.createElement("section");
+            c.id = "av-avisos-cartao";
+            c.setAttribute("aria-labelledby", "av-avisos-cartao-titulo");
+            cabeca.parentNode.insertBefore(c, cabeca.nextSibling);
+        }
+        clearTimeout(avAvisosCartaoRelogio);
+        let titulo = "Aviso de pedido no celular";
+        let texto = "";
+        let botoes = "";
+        if (estado === "iphone") {
+            titulo = "Aviso de pedido no iPhone";
+            texto = "Para o iPhone avisar a cada pedido novo do site, o CRM precisa estar na tela de início. Toque em Compartilhar, depois em “Adicionar à Tela de Início”, e abra o CRM pelo ícone da AV.";
+            botoes = '<button class="secondary" type="button" data-av-ac="adiar">Entendi</button>';
+        } else if (estado === "bloqueado") {
+            texto = avAvisosComoLiberar();
+            botoes = '<button class="secondary" type="button" data-av-ac="adiar">Agora não</button>';
+        } else if (estado === "ligado") {
+            titulo = "Aviso ligado neste celular";
+            texto = "Cada pedido novo do site chega aqui como notificação, mesmo com o CRM fechado.";
+        } else {
+            texto = "Receba uma notificação a cada pedido novo do site, mesmo com o CRM fechado. Toque em Ativar e depois em Permitir.";
+            botoes = '<button class="primary" type="button" data-av-ac="ativar">Ativar aviso</button>' +
+                '<button class="secondary" type="button" data-av-ac="adiar">Agora não</button>';
+        }
+        c.setAttribute("data-estado", estado);
+        c.innerHTML =
+            '<h2 id="av-avisos-cartao-titulo">' + escapeHTML(titulo) + "</h2>" +
+            "<p>" + escapeHTML(texto) + "</p>" +
+            (botoes ? '<div class="av-ac-botoes">' + botoes + "</div>" : "") +
+            '<p class="av-ac-recado" role="status" aria-live="polite"></p>';
+        const recado = c.querySelector(".av-ac-recado");
+        recado.textContent = e.recado || "";
+        recado.setAttribute("data-tom", e.tom || "");
+        c.querySelectorAll("[data-av-ac]").forEach(function (b) {
+            b.addEventListener("click", b.getAttribute("data-av-ac") === "ativar" ? avAvisosCartaoAtivar : avAvisosCartaoAdiar);
+        });
+        if (estado === "ligado") avAvisosCartaoRelogio = setTimeout(avAvisosCartaoFechar, 6000);
+    }
+
+    async function avAvisosCartaoAtivar() {
+        if (avAvisosOcupado) return;
+        avAvisosOcupado = true;
+        const c = document.getElementById("av-avisos-cartao");
+        if (c) {
+            c.querySelectorAll("button").forEach(function (b) { b.disabled = true; });
+            const r = c.querySelector(".av-ac-recado");
+            if (r) { r.textContent = "Ligando…"; r.setAttribute("data-tom", ""); }
+        }
+        try {
+            const x = await avAvisosAtivar();
+            if (x.estado === "ligado" || x.estado === "bloqueado") avAvisosCartao(x.estado);
+            else avAvisosCartao("perguntar", { recado: x.recado, tom: x.tom });
+        } catch (erro) {
+            avAvisosCartao("perguntar", { recado: "Não deu para ligar agora. " + (erro && erro.message ? erro.message : ""), tom: "erro" });
+        } finally {
+            avAvisosOcupado = false;
         }
     }
 
@@ -1769,7 +1955,7 @@ export const REMENDOS = [
 
   /* 8. os botoes da loja e dos pedidos aparecem ao abrir a pagina */
   ['    try { avAtualizarBotaoDesfazer(); } catch (e) {}',
-   '    try { avAtualizarBotaoDesfazer(); } catch (e) {}\n    try { avLojaBotao(); } catch (e) {}\n    try { avPedidosBotao(); } catch (e) {}'],
+   '    try { avAtualizarBotaoDesfazer(); } catch (e) {}\n    try { avLojaBotao(); } catch (e) {}\n    try { avPedidosBotao(); } catch (e) {}\n    try { avAvisosAutomatico(); } catch (e) {}'],
 
   /* 9. depois de desenhar as fotos, o "Esta foto é da cor:" embaixo de cada uma */
   ['                    aria-label="Remover foto ${index + 1}"\n                >×</button>\n            </div>\n        `).join("");\n    }',

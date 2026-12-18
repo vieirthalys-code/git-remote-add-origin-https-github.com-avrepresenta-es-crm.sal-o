@@ -5,6 +5,10 @@
    Parte 2, com o aparelho dublado (permissao, inscricao, servico de entrega):
    ligar, mandar teste, desligar, permissao negada, iPhone fora da tela de
    inicio, aparelho que sumiu, chave trocada e erro de sessao.
+   Parte 3, o cartao que oferece o aviso sozinho no celular ao abrir a
+   pagina (Android e iPhone dublados), a religacao sem perguntar quando a
+   permissao ja existe, "Agora nao" por 3 dias, quem desligou nao e
+   religado, e a tela com os estilos do CRM no ar.
 
    Sobe o proprio servidor em 127.0.0.1:8803, servindo a copia dublada do
    montar-teste.mjs e o aplicativo/av-avisos-sw.js. */
@@ -93,12 +97,12 @@ console.log("\n== 1. navegador de verdade: o arquivo do aviso ==");
 
 /* ------------------------------------------------------------------ */
 /* O aparelho dublado. */
-function dublagem({ permissao = "default", resposta = "granted", iphone = false, telaDeInicio = false, semPush = false, chaveAntiga = false, subExistente = false } = {}) {
-  return { permissao, resposta, iphone, telaDeInicio, semPush, chaveAntiga, subExistente };
+function dublagem({ permissao = "default", resposta = "granted", iphone = false, android = false, telaDeInicio = false, semPush = false, chaveAntiga = false, subExistente = false, falha = false } = {}) {
+  return { permissao, resposta, iphone, android, telaDeInicio, semPush, chaveAntiga, subExistente, falha };
 }
 const INICIO = (o) => {
   const p = window.__push = { permissao: o.permissao, resposta: o.resposta, sub: null, registrado: false,
-    pediu: 0, inscreveu: 0, falha: false, desinscreveu: 0 };
+    pediu: 0, inscreveu: 0, falha: Boolean(o.falha), desinscreveu: 0 };
   const ENDPOINT = "https://fcm.googleapis.com/fcm/send/aparelho-de-teste-123456789";
   class Sub {
     constructor(chave) { this.endpoint = ENDPOINT; this.options = { applicationServerKey: chave }; }
@@ -114,6 +118,7 @@ const INICIO = (o) => {
     } } };
   if (o.subExistente) { p.registrado = true; p.sub = new Sub(o.chaveAntiga ? new Uint8Array(65).fill(7).buffer : null); }
   if (o.iphone) Object.defineProperty(navigator, "userAgent", { get: () => "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1" });
+  if (o.android) Object.defineProperty(navigator, "userAgent", { get: () => "Mozilla/5.0 (Linux; Android 14; SM-A546E) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36" });
   if (o.telaDeInicio) Object.defineProperty(navigator, "standalone", { get: () => true });
   if (o.semPush) { delete window.PushManager; Object.defineProperty(window, "PushManager", { get: () => undefined }); return; }
   Object.defineProperty(navigator, "serviceWorker", { configurable: true, value: {
@@ -125,7 +130,7 @@ const INICIO = (o) => {
     requestPermission: async () => { p.pediu++; p.permissao = p.resposta; return p.permissao; } };
 };
 async function aparelho(op, busca) {
-  const ctx = await nav.newContext(op.iphone ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } : {});
+  const ctx = await nav.newContext(op.iphone || op.android ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } : {});
   await ctx.addInitScript(INICIO, op);
   const r = await abrir(ctx, busca || "");
   r.ctx = ctx;
@@ -146,6 +151,7 @@ console.log("\n== 2. ligar, testar e desligar ==");
   const p0 = await push(pag);
   vale("ao abrir, ja deixa o arquivo do aviso pronto no escopo proprio", p0.registro && p0.registro.url === "/av-avisos-sw.js" && p0.registro.escopo === "/av-avisos/", p0.registro);
   vale("ao abrir, nao pergunta nada ao aparelho", p0.pediu === 0 && p0.inscreveu === 0, p0);
+  vale("no computador, sem cartao oferecendo o aviso na pagina", await pag.locator("#av-avisos-cartao").count() === 0);
   const e0 = await envios(pag, "avisos_estado");
   vale("confere o estado no CRM", e0.length === 1 && e0[0].endpoint === "", e0);
   vale("a lista de pedidos continua embaixo", await pag.locator("#av-pedidos-corpo .av-p-pedido").count() === 3);
@@ -211,7 +217,10 @@ console.log("\n== 3. aparelho que sumiu e CRM que esqueceu ==");
 }
 {
   const { pag, ctx } = await aparelho(dublagem({ permissao: "granted", subExistente: true, chaveAntiga: true }));
-  vale("inscricao com chave antiga e descartada", await esperarEstado(pag, "desligado") === "desligado" && (await push(pag)).desinscreveu === 1);
+  const fim = await esperarEstado(pag, "ligado");
+  const p = await push(pag);
+  vale("inscricao com chave antiga e trocada pela nova, sozinha e sem perguntar", fim === "ligado" && p.desinscreveu === 1 && p.inscreveu === 1 && p.pediu === 0 && JSON.stringify(p.opcoes.chave) === JSON.stringify(CHAVE_BYTES), { fim, p });
+  vale("e guardada no CRM uma vez so", (await envios(pag, "avisos_ligar")).length === 1, (await envios(pag, "avisos_ligar")).length);
   await ctx.close();
 }
 
@@ -228,6 +237,7 @@ console.log("\n== 4. permissao negada e falhas ==");
 {
   const { pag, ctx } = await aparelho(dublagem({ permissao: "denied" }));
   vale("ja bloqueado antes: mostra direto", await esperarEstado(pag, "bloqueado") === "bloqueado");
+  vale("no computador bloqueado, sem cartao na pagina", await pag.locator("#av-avisos-cartao").count() === 0);
   vale("sem registrar nada", !(await push(pag)).registro);
   await ctx.close();
 }
@@ -277,6 +287,170 @@ console.log("\n== 5. iPhone e navegador sem notificacao ==");
   const { pag, ctx } = await aparelho(dublagem({ semPush: true }));
   vale("navegador sem notificacao: diz onde funciona", await esperarEstado(pag, "sem-suporte") === "sem-suporte" && /não mostra notificações/.test(await texto(pag)));
   await ctx.close();
+}
+
+console.log("\n== 6. o aviso se oferece sozinho no celular ==");
+async function pagina(op) {
+  const ctx = await nav.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  await ctx.addInitScript(INICIO, op);
+  const pag = await ctx.newPage();
+  const erros = [];
+  pag.on("pageerror", (e) => erros.push(String(e)));
+  await pag.goto(B, { waitUntil: "networkidle" });
+  await pag.waitForSelector("#product-list .product-card", { timeout: 8000 });
+  return { pag, ctx, erros };
+}
+const cartao = (pag) => pag.locator("#av-avisos-cartao");
+const cartaoEstado = async (pag, qual) => {
+  try { await pag.waitForFunction((q) => document.querySelector("#av-avisos-cartao")?.getAttribute("data-estado") === q, qual, { timeout: 5000 }); } catch (e) {}
+  return pag.evaluate(() => document.querySelector("#av-avisos-cartao")?.getAttribute("data-estado") || null);
+};
+const cartaoTexto = async (pag) => (await cartao(pag).innerText()).replace(/\s+/g, " ").trim();
+const semRolarDeLado = (pag) => pag.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+const calma = (ms) => new Promise((ok) => setTimeout(ok, ms));
+{
+  const { pag, ctx, erros } = await pagina(dublagem({ android: true }));
+  vale("Android sem permissao: o cartao aparece sozinho ao abrir", await cartaoEstado(pag, "perguntar") === "perguntar");
+  const lugar = await pag.evaluate(() => { const c = document.getElementById("av-avisos-cartao"); return c && c.previousElementSibling && c.previousElementSibling.classList.contains("page-head"); });
+  vale("logo abaixo do titulo da pagina", lugar === true, lugar);
+  const t = await cartaoTexto(pag);
+  vale("explica em portugues simples, sem termo tecnico", /Aviso de pedido no celular/.test(t) && /notificação a cada pedido novo do site, mesmo com o CRM fechado/.test(t) && /Ativar aviso/.test(t) && /Agora não/.test(t) && !/push|service worker|endpoint|token/i.test(t), t);
+  const p0 = await push(pag);
+  vale("abrir nao pergunta nada nem inscreve", p0.pediu === 0 && p0.inscreveu === 0 && (await envios(pag, "avisos_ligar")).length === 0, p0);
+  vale("sem rolar de lado no celular", await semRolarDeLado(pag));
+  await pag.screenshot({ path: "/tmp/claude-0/s/156281188367/scratchpad/avisos/crm-cartao-celular.png" });
+  await pag.locator("#av-avisos-cartao [data-av-ac=ativar]").tap();
+  vale("um toque em Ativar: liga", await cartaoEstado(pag, "ligado") === "ligado", await cartaoTexto(pag).catch(() => ""));
+  const p1 = await push(pag);
+  vale("pergunta a permissao uma vez e inscreve uma vez, com a chave da AV", p1.pediu === 1 && p1.inscreveu === 1 && JSON.stringify(p1.opcoes.chave) === JSON.stringify(CHAVE_BYTES), p1);
+  const lig = await envios(pag, "avisos_ligar");
+  vale("guarda no CRM uma vez, como Android · Chrome", lig.length === 1 && lig[0].aparelho === "Android · Chrome", lig.map((x) => x.aparelho));
+  vale("mostra que ligou", /Aviso ligado neste celular/.test(await cartaoTexto(pag)), await cartaoTexto(pag));
+  await pag.screenshot({ path: "/tmp/claude-0/s/156281188367/scratchpad/avisos/crm-cartao-ligado.png" });
+  await pag.waitForSelector("#av-avisos-cartao", { state: "detached", timeout: 9000 }).catch(() => {});
+  vale("e o cartao some sozinho depois", await cartao(pag).count() === 0);
+  await pag.click("#av-pedidos-abrir");
+  vale("em Pedidos do site aparece ligado", await esperarEstado(pag, "ligado") === "ligado");
+  vale("sem guardar de novo", (await envios(pag, "avisos_ligar")).length === 1);
+  vale("sem erro na pagina", erros.length === 0, erros);
+  await ctx.close();
+}
+{
+  const { pag, ctx } = await pagina(dublagem({ android: true, permissao: "granted" }));
+  await pag.waitForFunction(() => window.__envios.some((e) => e.acao === "avisos_ligar"), null, { timeout: 5000 }).catch(() => {});
+  const p = await push(pag);
+  vale("permissao ja dada: liga sozinho, sem perguntar nada", p.pediu === 0 && p.inscreveu === 1 && (await envios(pag, "avisos_ligar")).length === 1, p);
+  vale("e sem cartao", await cartao(pag).count() === 0);
+  await pag.click("#av-pedidos-abrir");
+  await esperarEstado(pag, "ligado");
+  await pag.click("#av-avisos-desligar");
+  await esperarEstado(pag, "desligado");
+  await pag.reload({ waitUntil: "networkidle" });
+  await pag.waitForSelector("#product-list .product-card", { timeout: 8000 });
+  await calma(800);
+  const p2 = await push(pag);
+  vale("quem desligou neste aparelho nao e religado sozinho", p2.inscreveu === 0 && (await envios(pag, "avisos_ligar")).length === 0 && await cartao(pag).count() === 0, p2);
+  await ctx.close();
+}
+{
+  const { pag, ctx } = await pagina(dublagem({ android: true }));
+  await cartaoEstado(pag, "perguntar");
+  await pag.locator("#av-avisos-cartao [data-av-ac=adiar]").tap();
+  vale("Agora não: o cartao sai", await cartao(pag).count() === 0);
+  await pag.reload({ waitUntil: "networkidle" });
+  await pag.waitForSelector("#product-list .product-card", { timeout: 8000 });
+  await calma(800);
+  vale("e nao volta ao abrir de novo", await cartao(pag).count() === 0 && (await push(pag)).pediu === 0);
+  await pag.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.indexOf("av-avisos-adiado") === 0) localStorage.setItem(k, String(Date.now() - 4 * 86400000)); });
+  await pag.reload({ waitUntil: "networkidle" });
+  await pag.waitForSelector("#product-list .product-card", { timeout: 8000 });
+  vale("depois de 3 dias oferece de novo", await cartaoEstado(pag, "perguntar") === "perguntar");
+  await ctx.close();
+}
+{
+  const { pag, ctx } = await pagina(dublagem({ android: true, resposta: "default" }));
+  await cartaoEstado(pag, "perguntar");
+  await pag.locator("#av-avisos-cartao [data-av-ac=ativar]").tap();
+  await pag.waitForFunction(() => /Permitir/.test(document.querySelector("#av-avisos-cartao .av-ac-recado")?.textContent || ""), null, { timeout: 5000 }).catch(() => {});
+  vale("fechou a pergunta sem responder: o cartao fica e explica", await cartaoEstado(pag, "perguntar") === "perguntar" && /toque em Permitir/.test(await cartaoTexto(pag)), await cartaoTexto(pag));
+  vale("e o botao Ativar volta", await pag.locator("#av-avisos-cartao [data-av-ac=ativar]").isEnabled());
+  await ctx.close();
+}
+{
+  const { pag, ctx } = await pagina(dublagem({ android: true, resposta: "denied" }));
+  await cartaoEstado(pag, "perguntar");
+  await pag.locator("#av-avisos-cartao [data-av-ac=ativar]").tap();
+  vale("negou na pergunta: o cartao ensina a liberar", await cartaoEstado(pag, "bloqueado") === "bloqueado" && /Permissões/.test(await cartaoTexto(pag)), await cartaoTexto(pag));
+  vale("e nada foi guardado no CRM", (await envios(pag, "avisos_ligar")).length === 0);
+  await ctx.close();
+}
+{
+  const { pag, ctx } = await pagina(dublagem({ android: true, permissao: "denied" }));
+  vale("Android ja bloqueado: o cartao ensina a liberar", await cartaoEstado(pag, "bloqueado") === "bloqueado" && /bloqueadas neste celular/.test(await cartaoTexto(pag)) && /Permissões/.test(await cartaoTexto(pag)), await cartaoTexto(pag));
+  vale("sem registrar nada", !(await push(pag)).registro);
+  await ctx.close();
+}
+{
+  const { pag, ctx } = await pagina(dublagem({ iphone: true, telaDeInicio: true, permissao: "denied" }));
+  const t = await cartaoEstado(pag, "bloqueado") && await cartaoTexto(pag);
+  vale("iPhone bloqueado: Ajustes, Notificações, CRM Vendas", /Ajustes, Notificações, CRM Vendas e ligue Permitir Notificações/.test(t || ""), t);
+  await pag.screenshot({ path: "/tmp/claude-0/s/156281188367/scratchpad/avisos/crm-cartao-iphone-bloqueado.png" });
+  await pag.click("#av-pedidos-abrir");
+  vale("e o mesmo passo a passo em Pedidos do site", await esperarEstado(pag, "bloqueado") === "bloqueado" && /Ajustes, Notificações, CRM Vendas/.test(await texto(pag)), await texto(pag));
+  await ctx.close();
+}
+{
+  const { pag, ctx } = await pagina(dublagem({ iphone: true, semPush: true }));
+  vale("iPhone no Safari: o cartao ensina a por na tela de inicio", await cartaoEstado(pag, "iphone") === "iphone" && /Adicionar à Tela de Início/.test(await cartaoTexto(pag)) && /ícone da AV/.test(await cartaoTexto(pag)), await cartaoTexto(pag).catch(() => ""));
+  await pag.screenshot({ path: "/tmp/claude-0/s/156281188367/scratchpad/avisos/crm-cartao-iphone-safari.png" });
+  await pag.locator("#av-avisos-cartao [data-av-ac=adiar]").tap();
+  vale("Entendi tira o cartao", await cartao(pag).count() === 0);
+  await ctx.close();
+}
+{
+  const { pag, ctx } = await pagina(dublagem({ iphone: true, telaDeInicio: true }));
+  vale("iPhone na tela de inicio, sem permissao: oferece Ativar", await cartaoEstado(pag, "perguntar") === "perguntar");
+  await pag.locator("#av-avisos-cartao [data-av-ac=ativar]").tap();
+  vale("um toque e liga no iPhone", await cartaoEstado(pag, "ligado") === "ligado");
+  const lig = await envios(pag, "avisos_ligar");
+  vale("guardado como iPhone · Safari", lig.length === 1 && lig[0].aparelho === "iPhone · Safari", lig.map((x) => x.aparelho));
+  await ctx.close();
+}
+{
+  /* No iPhone a inscricao pode exigir um toque mesmo com a permissao dada. */
+  const { pag, ctx } = await pagina(dublagem({ android: true, permissao: "granted", falha: true }));
+  vale("permissao dada mas o aparelho nao inscreveu sozinho: oferece o toque", await cartaoEstado(pag, "perguntar") === "perguntar");
+  await pag.evaluate(() => { window.__push.falha = false; });
+  await pag.locator("#av-avisos-cartao [data-av-ac=ativar]").tap();
+  vale("e com o toque liga, sem perguntar de novo", await cartaoEstado(pag, "ligado") === "ligado" && (await push(pag)).pediu === 0);
+  await ctx.close();
+}
+
+/* Como fica com os estilos do CRM no ar (copiados para a pasta de rascunho). */
+{
+  const CSS = "/tmp/claude-0/s/156281188367/scratchpad/catalogo/css";
+  const { existsSync } = await import("node:fs");
+  const folhas = ["catalogo.css", "unified-theme.css", "escala-padrao-monitor.css", "crm-menu-fixo.css", "crm-integracao.css",
+    "av-visual-global.css", "crm-ux-profissional.css", "crm-ajustes-responsivos.css", "av-layout-total.css", "av-ux.css", "av-fix-visual.css"]
+    .filter((f) => existsSync(CSS + "/" + f));
+  if (!folhas.length) console.log("  (sem os estilos do CRM: pulei a tela de verdade)");
+  for (const [nome, op] of folhas.length ? [["android", dublagem({ android: true })], ["iphone-safari", dublagem({ iphone: true, semPush: true })]] : []) {
+    const ctx = await nav.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+    await ctx.addInitScript(INICIO, op);
+    const pag = await ctx.newPage();
+    await pag.goto(B, { waitUntil: "networkidle" });
+    for (const f of folhas) await pag.addStyleTag({ content: readFileSync(CSS + "/" + f, "utf8") });
+    await pag.waitForSelector("#av-avisos-cartao", { timeout: 5000 }).catch(() => {});
+    await calma(300);
+    const caixa = await cartao(pag).boundingBox();
+    vale("tela de verdade (" + nome + "): o cartao aparece inteiro na largura", caixa && caixa.x >= 0 && caixa.x + caixa.width <= 390 && caixa.width > 300, caixa);
+    vale("tela de verdade (" + nome + "): sem rolar de lado", await semRolarDeLado(pag));
+    const botoes = await pag.locator("#av-avisos-cartao button").evaluateAll((bs) => bs.map((b) => b.getBoundingClientRect().height));
+    vale("tela de verdade (" + nome + "): botoes com altura boa de tocar", botoes.length > 0 && botoes.every((h) => h >= 36), botoes);
+    await cartao(pag).scrollIntoViewIfNeeded();
+    await pag.screenshot({ path: "/tmp/claude-0/s/156281188367/scratchpad/avisos/crm-cartao-real-" + nome + ".png" });
+    await ctx.close();
+  }
 }
 
 await nav.close();
