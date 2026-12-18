@@ -145,9 +145,9 @@ comeca com um "Como rodar" dizendo quais portas subir e com quais variaveis.
 | `rodape.mjs` | 22 | rodapé de quatro colunas no computador, tablet, celular e loja sem WhatsApp |
 | `menu.mjs` | 20 | menu fixo (Início, Homens, Mulheres, Sapatos, Ofertas), tópico vazio, endereço próprio na raiz |
 | `botoes-e-interface.mjs` | 46 | todos os botões da sacola em peça com cor e tamanho, confirmação, aviso com Desfazer, esqueleto, sacola vazia |
-| `pedido.mjs` | 41 | o link do pedido na mensagem do WhatsApp e a página com as fotos: itens, ficha, total, celular, link repetido, link errado |
+| `pedido.mjs` | 45 | a mensagem do WhatsApp (uma peça por bloco, total, link das fotos) e a página com as fotos: itens, ficha, total, celular, link repetido, link errado |
 
-São 272 ao todo. Sem rolagem na horizontal no computador nem no celular, sem
+São 276 ao todo. Sem rolagem na horizontal no computador nem no celular, sem
 erro de JavaScript, sacola sempre reconferida no servidor, pedido repetido não
 vira dois, e isolamento entre lojas testado nos dois sentidos.
 
@@ -232,10 +232,34 @@ aceitando `nome` e `observacao`, caso um dia voltem para a tela.
 
 ## Pedido com fotos, para a loja separar
 
-A mensagem que o cliente manda pelo WhatsApp termina com um link:
+Quando o cliente toca em "Finalizar pedido", o WhatsApp **dele** abre a
+conversa com o número da loja e a mensagem já escrita. Ela chega do contato
+da pessoa, então a loja já vê quem é. Cada peça vem num bloco, para quem
+separa bater o olho:
 
-> As fotos de cada peça estão neste link:
-> https://fashionkids.catalogo.avtecnologias.com.br/pedido/<código>
+```
+Oi! Quero fazer este pedido pelo catálogo:
+
+*1. Camiseta Listrada*
+Cor: Azul · Tamanho: M
+Quantidade: 2 · R$ 99,80
+
+*2. Batom*
+Quantidade: 1 · R$ 20,00
+
+*Total: R$ 119,80* (3 peças)
+
+Fotos de cada peça:
+https://fashionkids.catalogo.avtecnologias.com.br/pedido/<código>
+```
+
+Os asteriscos viram negrito no WhatsApp. Valor só aparece em peça que mostra
+preço no site.
+
+O número é o canal ligado na Central de Atendimento; sem canal, vale o
+número guardado no cadastro da loja (`05-whatsapp-do-crm.sql`). Em
+18/12/2026 a Fashion Kids não tinha canal na Central, então os pedidos dela
+vão direto para o número do cadastro, sem passar pelo robô.
 
 O link abre uma página com cada peça do pedido: a foto grande, o nome, a cor, o
 tamanho, a quantidade e o valor, e o total no fim. É para a dona da loja abrir,

@@ -127,23 +127,32 @@ function limparItens(cru) {
 /* A mensagem que o cliente manda para a loja. Escrita como gente escreve:
    sem código, sem número de pedido, sem nada de sistema. No fim vai o link
    com a foto de cada peça, para a loja separar sem precisar procurar. */
+/* A mensagem que o cliente manda para a loja pelo WhatsApp. Sai do telefone
+   dele, entao a loja ja ve quem e pelo contato. Cada peca fica num bloco
+   proprio, com o nome em negrito (o *texto* do WhatsApp), para a pessoa que
+   separa bater o olho e achar cor, tamanho e quantidade sem ler uma linha
+   corrida. As fotos ficam no link do fim, que o WhatsApp mostra com a foto da
+   primeira peca na previa. */
 function mensagemDoPedido(resposta, cliente, linkDasFotos) {
+  const negrito = (t) => String(t || "").replace(/[*]/g, "").trim();
   const linhas = [];
-  linhas.push("Oi! Montei um pedido pelo catálogo:");
+  linhas.push("Oi! Quero fazer este pedido pelo catálogo:");
   linhas.push("");
-  for (const i of resposta.itens) {
-    const detalhe = [i.cor, i.tamanho].filter(Boolean).join(", ");
+  let pecas = 0;
+  resposta.itens.forEach((i, n) => {
     const quanto = Number(i.quantidade);
-    let linha = `• ${quanto}x ${i.nome}`;
-    if (detalhe) linha += ` (${detalhe})`;
-    if (i.exibir_preco) linha += ` — ${dinheiro(i.subtotal)}`;
-    linhas.push(linha);
-  }
-  const comPreco = resposta.itens.some((i) => i.exibir_preco);
-  if (comPreco) {
+    pecas += quanto;
+    linhas.push(`*${n + 1}. ${negrito(i.nome)}*`);
+    const ficha = [];
+    if (i.cor) ficha.push(`Cor: ${i.cor}`);
+    if (i.tamanho) ficha.push(`Tamanho: ${i.tamanho}`);
+    if (ficha.length) linhas.push(ficha.join(" · "));
+    linhas.push(`Quantidade: ${quanto}` + (i.exibir_preco ? ` · ${dinheiro(i.subtotal)}` : ""));
     linhas.push("");
-    linhas.push(`Total: ${dinheiro(resposta.total)}`);
-  }
+  });
+  const qtas = pecas === 1 ? "1 peça" : `${pecas} peças`;
+  const comPreco = resposta.itens.some((i) => i.exibir_preco);
+  linhas.push(comPreco ? `*Total: ${dinheiro(resposta.total)}* (${qtas})` : qtas);
   if (cliente.nome) {
     linhas.push("");
     linhas.push(`Meu nome é ${cliente.nome}.`);
@@ -154,7 +163,7 @@ function mensagemDoPedido(resposta, cliente, linkDasFotos) {
   }
   if (linkDasFotos) {
     linhas.push("");
-    linhas.push("As fotos de cada peça estão neste link:");
+    linhas.push("Fotos de cada peça:");
     linhas.push(linkDasFotos);
   }
   return linhas.join("\n");
