@@ -35,7 +35,7 @@ const pedidosDeFoto = [];
 await ctx.route(SITE + "/**", (rota) => {
   const u = rota.request().url();
   pedidosDeFoto.push(u);
-  if (COM_FOTO.some((id) => u.endsWith("/imagem/" + id)))
+  if (COM_FOTO.some((id) => new RegExp("/imagem/" + id + "(/[^/]+)?$").test(u)))
     return rota.fulfill({ status: 200, contentType: "image/jpeg", body: FOTO });
   return rota.fulfill({ status: 404, contentType: "text/plain", body: "nao achei" });
 });
@@ -106,8 +106,8 @@ const ficha1 = (await p1.locator(".av-p-ficha").first().innerText()).replace(/\s
 vale("cor, tamanho e quantidade juntos", ficha1 === "Cor Rosa Tamanho 4 Quantidade 2", ficha1);
 vale("o valor da peça", (await p1.locator(".av-p-valor").first().innerText()).replace(/\s+/g, " ").trim() === "R$ 99,80");
 const img1 = p1.locator(".av-p-foto img").first();
-vale("a foto vem do site da loja, pela empresa",
-  (await img1.getAttribute("src")) === SITE + "/ir/empresa-de-teste/imagem/11111111-2222-4333-8444-555555555555",
+vale("a foto vem do site da loja, pela empresa, na cor que o cliente escolheu",
+  (await img1.getAttribute("src")) === SITE + "/ir/empresa-de-teste/imagem/11111111-2222-4333-8444-555555555555/rosa",
   await img1.getAttribute("src"));
 await img1.scrollIntoViewIfNeeded();
 await pag.waitForTimeout(400);
@@ -225,7 +225,7 @@ console.log("\n== no celular ==");
 const cel = await nav.newContext({ viewport: { width: 390, height: 844 }, timezoneId: "America/Sao_Paulo" });
 await cel.route(SITE + "/**", (rota) => {
   const u = rota.request().url();
-  if (COM_FOTO.some((id) => u.endsWith("/imagem/" + id)))
+  if (COM_FOTO.some((id) => new RegExp("/imagem/" + id + "(/[^/]+)?$").test(u)))
     return rota.fulfill({ status: 200, contentType: "image/jpeg", body: FOTO });
   return rota.fulfill({ status: 404, body: "" });
 });

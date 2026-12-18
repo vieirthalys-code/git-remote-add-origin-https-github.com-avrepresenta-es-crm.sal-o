@@ -147,8 +147,9 @@ comeca com um "Como rodar" dizendo quais portas subir e com quais variaveis.
 | `botoes-e-interface.mjs` | 46 | todos os botões da sacola em peça com cor e tamanho, confirmação, aviso com Desfazer, esqueleto, sacola vazia |
 | `pedido.mjs` | 46 | a mensagem do WhatsApp (uma peça por bloco, total, link das fotos) e a página com as fotos: itens, ficha, total, celular, link repetido, link errado |
 | `aviso.mjs` | 35 | o aviso no celular: mensagem cifrada que o aparelho abre, assinatura da AV, um aviso por pedido, aparelho que sumiu sai da lista, teste só pelo endereço interno |
+| `foto-da-cor.mjs` | 48 | foto de cada cor: tocar na cor troca a foto grande e esconde as miniaturas das outras cores, peça sem marcação fica como antes, sacola, pedido e aviso com a foto da cor escolhida, endereço `/imagem/<id>/cor/<cor>` e o atalho do CRM |
 
-São 312 ao todo. Sem rolagem na horizontal no computador nem no celular, sem
+São 360 ao todo. Sem rolagem na horizontal no computador nem no celular, sem
 erro de JavaScript, sacola sempre reconferida no servidor, pedido repetido não
 vira dois, e isolamento entre lojas testado nos dois sentidos.
 
@@ -293,6 +294,35 @@ Aqui no site fica só o envio: depois de gravar o pedido, o worker pega os
 aparelhos daquela empresa (`10-avisos-no-celular.sql`), cifra o aviso para
 cada um com a chave do segredo `AVISO_CHAVE` e manda. Se o envio falhar, o
 pedido não sente: o cliente segue para o WhatsApp do mesmo jeito.
+
+## Foto de cada cor
+
+No CRM, embaixo de cada foto do produto, há o campo **Esta foto é da cor:**
+(passo a passo em `catalogo/crm/LEIA-ME.md`). No site, quando o cliente toca
+numa cor, a foto grande passa para a foto marcada com aquela cor, e as
+miniaturas das outras cores somem. Foto em "Todas as cores" aparece com
+qualquer cor.
+
+Como escolhe a foto de uma cor: a primeira marcada com ela; se nenhuma, a
+primeira em "Todas as cores"; se nenhuma, a primeira foto. Produto sem nenhuma
+foto marcada fica exatamente como era.
+
+- **Banco** (`11-fotos-da-cor.sql`): a marcação mora em `catalogo.fotos_cor`,
+  que o CRM já grava com o resto do cadastro, como `{ marca da foto: cor }`. A
+  marca é o tamanho do texto da foto mais os 32 últimos caracteres, então a
+  cor segue a foto se ela mudar de lugar ou outra for apagada. A vitrine
+  devolve `fotos_cor` ao lado de `imagens`, uma cor por foto (`""` = todas).
+  Nenhuma tabela muda.
+- **Site:** `/imagem/<produto>/cor/<cor>` é a foto da cor, guardada por 10
+  minutos (a loja pode trocar a marcação); as outras fotos continuam 1 dia. A
+  sacola, a página do pedido, a prévia do link no WhatsApp e o aviso no
+  celular usam a foto da cor que o cliente escolheu.
+  `/ir/<empresa>/imagem/<produto>/<cor>` é o atalho que o CRM usa.
+
+Para desfazer: `11-fotos-da-cor-desfazer.sql` (a marcação fica guardada no
+cadastro, só para de aparecer) e voltar o worker do catálogo para a versão 28
+no painel da Cloudflare. O site antigo ignora `fotos_cor`, então dá para
+desfazer um sem o outro.
 
 ## Sistema de interface
 

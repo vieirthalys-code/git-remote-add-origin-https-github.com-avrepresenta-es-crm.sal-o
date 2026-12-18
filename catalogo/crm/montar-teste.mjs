@@ -26,6 +26,22 @@ const LINHAS = [
     preco_venda:"150.00", quantidade:4, quantidade_disponivel:4, variacoes:[],
     catalogo:{ tipo:"Produto", status:"Ativo", descricao:"", imagens:[], variacoes:[] } }
 ];
+/* ?cores=1: uma sandalia com tres fotos (bege, azul e preta) e duas cores,
+   com a foto azul ja marcada como Azul. E nela que o fotos-cor.mjs confere o
+   "Esta foto e da cor:". */
+window.__fotosCor = { GERAL: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACgAAAAyCAIAAACh0Q7HAAAANElEQVR42u3NMQ0AAAgDsPmXgghuZCGDgyb9m+k6EbFYLBaLxWKxWCwWi8VisVgsFos/xwue1RgAxdToFgAAAABJRU5ErkJggg==", AZUL: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACgAAAAyCAIAAACh0Q7HAAAAM0lEQVR42u3NMQ0AAAgDsBnBEvqRgwwOmvRvqudExGKxWCwWi8VisVgsFovFYrFYLP4cLyxX2/hFVT2MAAAAAElFTkSuQmCC", PRETA: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACgAAAAyCAIAAACh0Q7HAAAAMElEQVR42u3NMQEAAAwCICvYv6wxdgwKkB6JWCwWi8VisVgsFovFYrFYLBaLxZ/jAUT9joDlvEsVAAAAAElFTkSuQmCC" };
+window.__marca = (t) => t.length + ":" + t.slice(-32);
+if (new URLSearchParams(location.search).get("cores") === "1") LINHAS.push(
+  { id:"p3", nome:"Sandália Tira Fina", categoria:"Calçados", sku:"SAN01", unidade:"UN",
+    preco_venda:"59.90", quantidade:9, quantidade_disponivel:9,
+    variacoes:[ { cor:"Azul", tamanho:"33", hex:"#1D4ED8", quantidade:3, disponivel:3 },
+                { cor:"Preto", tamanho:"33", hex:"#111111", quantidade:4, disponivel:4 },
+                { cor:"Preto", tamanho:"34", hex:"#111111", quantidade:2, disponivel:2 } ],
+    catalogo:{ tipo:"Produto", status:"Ativo", descricao:"Tira fina", variacoes:[],
+      imagens:[ window.__fotosCor.GERAL, window.__fotosCor.AZUL, window.__fotosCor.PRETA ],
+      fotos_cor:{ [window.__marca(window.__fotosCor.AZUL)]: "Azul" },
+      site:{ publicar:true, destaque:false, novidade:false, ordem:0, exibir_preco:true,
+             exibir_disponibilidade:true, preco_promocional:"", promo_inicio:"", promo_fim:"" } } });
 const SEM_LOJA = new URLSearchParams(location.search).get("loja") === "nova";
 let LOJA = SEM_LOJA ? null : {
   slug:"loja-de-teste", publicado:true, titulo:"Loja de Teste",

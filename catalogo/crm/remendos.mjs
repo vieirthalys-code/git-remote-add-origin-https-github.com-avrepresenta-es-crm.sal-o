@@ -344,6 +344,7 @@ const AJUDANTES = `
                     variacoes: getProductVariants(produto).map(function (v) {
                         return { cor: v.cor, tamanho: v.tamanho, hex: sanitizeHex(v.hex) };
                     }),
+                    fotos_cor: avCorFotosGuardadas(produto),
                     site: site
                 }
             });
@@ -964,7 +965,8 @@ const AJUDANTES = `
         const temId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
         const foto = temId
             ? '<img alt="" loading="lazy" decoding="async" src="' +
-              escapeHTML(AV_SITE_ENDERECO + "/ir/" + encodeURIComponent(empresaId) + "/imagem/" + id.toLowerCase()) + '">'
+              escapeHTML(AV_SITE_ENDERECO + "/ir/" + encodeURIComponent(empresaId) + "/imagem/" + id.toLowerCase() +
+                (avCorChave(i.cor) ? "/" + encodeURIComponent(avCorChave(i.cor)) : "")) + '">'
             : "Sem foto";
         const ficha = [];
         if (String(i.cor || "").trim()) ficha.push("<span>Cor <b>" + escapeHTML(String(i.cor).trim()) + "</b></span>");
@@ -1349,6 +1351,152 @@ const AJUDANTES = `
         }
     }
 
+    /* ---------- foto de cada cor ----------
+       Embaixo de cada foto aparece "Esta foto é da cor:" quando o produto
+       tem duas cores ou mais. A escolha vai em catalogo.fotos_cor, no formato
+       { "<marca da foto>": "<cor>" }. A marca e o tamanho do texto da foto e
+       os ultimos 32 caracteres dele, a mesma conta do banco
+       (crm_catalogo_marca_da_foto): assim a cor acompanha a foto quando ela
+       muda de lugar ou outra foto e apagada. */
+    let avCorFotos = {};
+    let avCorFotosLigado = false;
+
+    function avMarcaFoto(src) {
+        const t = String(src || "");
+        return t.length + ":" + t.slice(-32);
+    }
+    function avCorChave(c) {
+        return String(c == null ? "" : c).trim().slice(0, 50).toLowerCase();
+    }
+    function avCorFotosValidas(m) {
+        const saida = {};
+        if (m && typeof m === "object" && !Array.isArray(m)) {
+            Object.keys(m).forEach((k) => {
+                const c = String(m[k] == null ? "" : m[k]).trim().slice(0, 50);
+                if (c && k.length <= 64) saida[k] = c;
+            });
+        }
+        return saida;
+    }
+    function avCoresDe(variacoes) {
+        const vistas = new Map();
+        (variacoes || []).forEach((v) => {
+            const c = String((v && v.cor) || "").trim().slice(0, 50);
+            const k = avCorChave(c);
+            if (c && !vistas.has(k)) vistas.set(k, c);
+        });
+        return Array.from(vistas.values());
+    }
+    function avCorFotosLer(produto) {
+        avCorFotos = avCorFotosValidas(produto && produto.fotos_cor);
+        avCorFotosLigar();
+    }
+    /* O que vai para o banco: so as fotos que estao no cadastro e so as cores
+       que o produto ainda tem, escritas como estao nas variacoes. */
+    function avCorFotosEscrever(imagens, variacoes) {
+        const cores = new Map(avCoresDe(variacoes).map((c) => [avCorChave(c), c]));
+        const saida = {};
+        (imagens || []).forEach((src) => {
+            const k = avMarcaFoto(src);
+            const c = avCorFotos[k];
+            if (c && cores.has(avCorChave(c))) saida[k] = cores.get(avCorChave(c));
+        });
+        return saida;
+    }
+    /* Quem salva sem abrir o cadastro (promocao rapida, importacao) leva a
+       marcacao que ja estava gravada, para nao apagar. */
+    function avCorFotosGuardadas(produto) {
+        return avCorFotosValidas(produto && produto.fotos_cor);
+    }
+    function avCorFotosEstilo() {
+        if (document.getElementById("av-cor-foto-estilo")) return;
+        const s = document.createElement("style");
+        s.id = "av-cor-foto-estilo";
+        s.textContent =
+            ".av-cor-foto{display:flex;flex-direction:column;gap:6px;min-width:0}" +
+            ".av-cor-foto-campo{display:flex;flex-direction:column;gap:4px;margin:0;font-size:12.5px;font-weight:600;color:#4a4943;text-transform:none;letter-spacing:normal}" +
+            ".av-cor-foto-campo select{width:100%;box-sizing:border-box;min-height:40px;margin:0;padding:7px 9px;border:1px solid #d6d4cc;border-radius:8px;background:#fff;font:inherit;font-size:14px;font-weight:500;color:#1c2a38;cursor:pointer}" +
+            ".av-cor-foto-campo select.av-marcada{border-color:#2b6e93;box-shadow:0 0 0 1px #2b6e93}" +
+            ".av-cor-foto-campo select:focus-visible{outline:2px solid #2b6e93;outline-offset:1px}" +
+            /* o tema do CRM poe 42px de folga para a setinha; aqui cabe menos, para "Todas as cores" caber inteiro */
+            "html body #photo-preview-grid:not(#av-cor-1):not(#av-cor-2) .av-cor-foto-campo select{padding-left:10px!important;padding-right:30px!important;background-position:right 8px center!important}" +
+            ".av-cor-foto-dica{grid-column:1/-1;margin:2px 0 0;font-size:12.5px;line-height:1.45;color:#5b5a55}";
+        document.head.appendChild(s);
+    }
+    function avCorFotosPintar() {
+        const grade = elements.photoPreviewGrid;
+        if (!grade) return;
+        avCorFotosEstilo();
+        const servico = elements.type && elements.type.value === "Serviço";
+        const cores = servico ? [] : avCoresDe(draftVariants);
+        const mostrar = cores.length >= 2;
+        const itens = Array.prototype.slice.call(grade.querySelectorAll(".photo-preview-item"));
+        itens.forEach((item, i) => {
+            let caixa = item.parentNode;
+            if (!caixa.classList.contains("av-cor-foto")) {
+                caixa = document.createElement("div");
+                caixa.className = "av-cor-foto";
+                item.parentNode.insertBefore(caixa, item);
+                caixa.appendChild(item);
+            }
+            let campo = caixa.querySelector(".av-cor-foto-campo");
+            if (!mostrar) {
+                if (campo) campo.remove();
+                return;
+            }
+            if (!campo) {
+                campo = document.createElement("label");
+                campo.className = "av-cor-foto-campo";
+                campo.innerHTML = '<span>Esta foto é da cor:</span><select data-av-cor-foto=""></select>';
+                caixa.appendChild(campo);
+            }
+            const sel = campo.querySelector("select");
+            sel.setAttribute("data-av-cor-foto", String(i));
+            sel.setAttribute("aria-label", "Cor da foto " + (i + 1));
+            const marcada = avCorChave(avCorFotos[avMarcaFoto(draftImages[i])]);
+            sel.innerHTML = '<option value="">Todas as cores</option>' + cores.map((c) =>
+                '<option value="' + escapeHTML(c) + '"' + (avCorChave(c) === marcada ? " selected" : "") + ">" +
+                escapeHTML(c) + "</option>").join("");
+            sel.classList.toggle("av-marcada", Boolean(sel.value));
+        });
+        let dica = grade.querySelector(".av-cor-foto-dica");
+        if (mostrar && itens.length) {
+            if (!dica) {
+                dica = document.createElement("p");
+                dica.className = "av-cor-foto-dica";
+                grade.appendChild(dica);
+            }
+            dica.textContent = 'No site, quando o cliente toca numa cor, aparece a foto marcada com ela. Foto em "Todas as cores" serve para qualquer cor.';
+        } else if (dica) {
+            dica.remove();
+        }
+    }
+    function avCorFotosLigar() {
+        if (avCorFotosLigado) return;
+        avCorFotosLigado = true;
+        const repintar = () => { try { avCorFotosPintar(); } catch (e) {} };
+        const grade = elements.photoPreviewGrid;
+        if (grade) grade.addEventListener("change", (e) => {
+            const sel = e.target && e.target.closest ? e.target.closest("select[data-av-cor-foto]") : null;
+            if (!sel) return;
+            const i = Number(sel.getAttribute("data-av-cor-foto"));
+            if (!draftImages[i]) return;
+            const k = avMarcaFoto(draftImages[i]);
+            if (sel.value) avCorFotos[k] = sel.value;
+            else delete avCorFotos[k];
+            sel.classList.toggle("av-marcada", Boolean(sel.value));
+        });
+        if (elements.variantList) {
+            elements.variantList.addEventListener("input", (e) => {
+                if (e.target && e.target.dataset && e.target.dataset.variantField === "cor") repintar();
+            });
+            elements.variantList.addEventListener("click", (e) => {
+                if (e.target && e.target.closest && e.target.closest("[data-remove-variant]")) repintar();
+            });
+        }
+        if (elements.type) elements.type.addEventListener("change", repintar);
+    }
+
 
 `;
 
@@ -1360,15 +1508,15 @@ export const REMENDOS = [
   /* 2. abrir o produto preenche a secao (a linha de cima entra na ancora
         porque "elements.photo.value" sozinho aparece 5 vezes no arquivo) */
   ['        elements.description.value = normalized?.descricao || "";\n        elements.photo.value = "";',
-   '        elements.description.value = normalized?.descricao || "";\n        elements.photo.value = "";\n        avSiteLer(normalized);'],
+   '        elements.description.value = normalized?.descricao || "";\n        elements.photo.value = "";\n        avSiteLer(normalized);\n        avCorFotosLer(normalized);'],
 
   /* 3. salvar leva os ajustes do site junto */
   ["                variacoes: variants.map(v => ({cor:v.cor, tamanho:v.tamanho, hex:sanitizeHex(v.hex)}))\n            }",
-   "                variacoes: variants.map(v => ({cor:v.cor, tamanho:v.tamanho, hex:sanitizeHex(v.hex)})),\n                site: avSiteEscrever()\n            }"],
+   "                variacoes: variants.map(v => ({cor:v.cor, tamanho:v.tamanho, hex:sanitizeHex(v.hex)})),\n                site: avSiteEscrever(),\n                fotos_cor: avCorFotosEscrever(images, variants)\n            }"],
 
   /* 4. a importacao NAO pode apagar os ajustes de quem ja estava no site */
   ["imagens:getProductImages(candidate),variacoes:getProductVariants(candidate).map(v=>({cor:v.cor,tamanho:v.tamanho,hex:v.hex}))}",
-   "imagens:getProductImages(candidate),variacoes:getProductVariants(candidate).map(v=>({cor:v.cor,tamanho:v.tamanho,hex:v.hex})),\n                            site:(existing && existing.site && typeof existing.site === \"object\") ? existing.site : {}}"],
+   "imagens:getProductImages(candidate),variacoes:getProductVariants(candidate).map(v=>({cor:v.cor,tamanho:v.tamanho,hex:v.hex})),\n                            site:(existing && existing.site && typeof existing.site === \"object\") ? existing.site : {},\n                            fotos_cor:avCorFotosGuardadas(existing)}"],
 
   /* 5. a lista mostra quem esta no site */
   ['                    <span class="stock">${stockText}</span>\n                </div>',
@@ -1393,4 +1541,8 @@ export const REMENDOS = [
   /* 8. os botoes da loja e dos pedidos aparecem ao abrir a pagina */
   ['    try { avAtualizarBotaoDesfazer(); } catch (e) {}',
    '    try { avAtualizarBotaoDesfazer(); } catch (e) {}\n    try { avLojaBotao(); } catch (e) {}\n    try { avPedidosBotao(); } catch (e) {}'],
+
+  /* 9. depois de desenhar as fotos, o "Esta foto é da cor:" embaixo de cada uma */
+  ['                    aria-label="Remover foto ${index + 1}"\n                >×</button>\n            </div>\n        `).join("");\n    }',
+   '                    aria-label="Remover foto ${index + 1}"\n                >×</button>\n            </div>\n        `).join("");\n        try { avCorFotosPintar(); } catch (e) {}\n    }'],
 ];

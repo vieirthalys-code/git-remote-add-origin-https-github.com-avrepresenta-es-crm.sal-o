@@ -163,6 +163,32 @@ Por dentro:
   worker. Se o arquivo base do `crmvendas-av-fix` mudar, aumentar
   `VERSAO.ux` no `av-agenda-tema`.
 
+## Foto de cada cor
+
+Para o site mostrar a foto preta quando o cliente toca em Preto e a azul
+quando toca em Azul:
+
+1. CRM, Produtos e serviços, **Editar** o produto.
+2. Pôr as fotos (até 4) e conferir que as cores estão em **Variações**.
+3. Embaixo de cada foto, em **Esta foto é da cor:**, escolher a cor dela.
+   Foto que serve para qualquer cor fica em **Todas as cores** (é o padrão).
+4. **Salvar.**
+
+O campo só aparece em produto com duas cores ou mais (em serviço, nunca).
+Apagar uma foto leva a marcação junto, e se uma cor sair das variações, a
+foto marcada com ela volta a valer para todas. A promoção rápida e a
+importação guardam a marcação que já estava.
+
+Em **Pedidos do site**, a foto de cada peça é a da cor pedida.
+
+Por dentro: a marcação vai em `catalogo.fotos_cor` (`{ marca da foto: cor }`,
+explicado em `catalogo/LEIA-ME.md`), no mesmo salvar de sempre; o banco grava
+o `catalogo` inteiro como veio, então todo caminho que salva leva
+`fotos_cor`. Remendos: as funções `avCorFotos*` ficam em `AJUDANTES` (que o
+remendo 1 põe antes de `openModal`), o remendo 2 lê a marcação ao abrir, o 3
+grava ao salvar, o 4 mantém na importação e o 9 desenha os campos depois das
+fotos.
+
 ## Como o arquivo é alterado
 
 O `av-fix-catalogo.js` (75 KB) **não é reescrito**. O worker `av-agenda-tema`
@@ -197,6 +223,7 @@ node edicao-rapida.mjs  # 57 conferências no navegador (os dois botões)
 node loja.mjs           # 57 conferências no navegador (a tela da loja)
 node pedidos.mjs        # 72 conferências no navegador (Pedidos do site)
 node avisos.mjs         # 49 conferências no navegador (o quadro do aviso)
+node fotos-cor.mjs      # 39 conferências no navegador (foto de cada cor)
 node aplicativo/montar.mjs       # monta o bloco do av-agenda-tema
 node aplicativo/teste-rotas.mjs  # 60 conferências das rotas do aviso
 node gerar.mjs          # escreve novo-trecho.txt e mostra a impressão digital
@@ -304,3 +331,28 @@ Cloudflare (ou tirar o bloco de `rotas.js`, as duas linhas que chamam
 `avAvisosRota` e `avAvisosCabeca` e o elo `CATALOGO`), voltar o worker do
 catálogo para a versão anterior (`d246fd5a…`) e rodar
 `catalogo/10-avisos-no-celular-desfazer.sql`.
+
+Em 18/12/2026, com a **foto de cada cor** publicada, em três partes:
+
+- Banco: o 11 entrou pela execução 806562 do n8n. As três funções ficaram com
+  a mesma impressão do ensaio local (vitrine `6723041c…`, cores `d79345ba…`,
+  marca `0db59ebc…`) e a vitrine manteve as permissões. As duas lojas
+  responderam, com uma cor por foto em todos os produtos (todas vazias, porque
+  ainda não há foto marcada).
+- Site: versão 29 do `av-catalogo-360`, byte a byte o arquivo testado
+  (`98f3c4d6…`), mesmos segredos e ligações. Vitrine, página do produto,
+  `/imagem/<id>/0` e `/imagem/<id>/cor/<cor>` responderam 200 (a da cor com
+  cache de 10 minutos; cor que não existe, maiúscula ou endereço quebrado caem
+  na foto de sempre), e o atalho `/ir/<empresa>/imagem/<id>/Unica` respondeu
+  302 para `/imagem/<id>/cor/unica`.
+- CRM: versão 90 do `av-agenda-tema` (só a lista de remendos trocada; o resto
+  conferido igual antes do envio). A página de produtos passou a buscar
+  `/av-cat-precos.js?v=20261213-cat5-rmndpop` (antes `…-rg9wv2`), que é byte a
+  byte o arquivo remendado (`3a728ef7…`) que passou nas conferências: 33 + 57
+  + 57 + 72 + 49 + 39, mais as 60 das rotas. A tela não foi aberta logada no
+  CRM de verdade.
+
+Para desfazer: reimplantar a versão 89 do `av-agenda-tema` e a 28 do
+`av-catalogo-360` pelo painel da Cloudflare, e rodar
+`catalogo/11-fotos-da-cor-desfazer.sql`. A marcação já feita fica guardada no
+cadastro.
