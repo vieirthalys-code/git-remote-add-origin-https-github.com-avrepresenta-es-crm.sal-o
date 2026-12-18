@@ -5,7 +5,9 @@
    (promocao rapida, importacao) apaga a marcacao. Tambem o botao de foto
    dentro de cada cor em "Cores e tamanhos" (pôr, trocar, remover, limite de
    4, cor repetida, cor sem nome) e a lista "Pedidos do site" pedindo a foto
-   da cor.
+   da cor. Com cor, "Fotos do item" perde o botao grande de por fotos e o
+   Remover todas (a foto entra pelo quadrado da cor); as fotos que ja
+   existem continuam ali com o x. Sem cor, ou servico, o botao volta.
 
    Roda contra a copia dublada que o montar-teste.mjs gera, servida em
    127.0.0.1:8799:
@@ -88,6 +90,21 @@ const linhas = () => pag.evaluate(() => {
     };
   });
 });
+/* "Fotos do item": o botao grande de por fotos, o Remover todas, o "Sem fotos", as fotos com o x e o recado do titulo */
+const envioFotos = () => pag.evaluate(() => {
+  const vis = (el) => !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden";
+  const entrada = document.getElementById("product-photo");
+  const bloco = entrada.closest(".full");
+  return {
+    botao: vis(entrada),
+    removerTodas: vis(document.getElementById("btn-remove-photo")),
+    area: vis(bloco.querySelector(".photo-area")),
+    semFotos: vis(bloco.querySelector(".photo-empty")),
+    fotos: Array.from(bloco.querySelectorAll(".photo-preview-item")).filter(vis).length,
+    xis: Array.from(bloco.querySelectorAll(".photo-remove-one")).filter(vis).length,
+    recado: (bloco.querySelector(".field-title-row small") || {}).textContent || ""
+  };
+});
 const png = (n) => Buffer.from(readFileSync(new URL("../site/teste/fotos-cor.js", import.meta.url), "utf8")
   .match(new RegExp("export const " + n + ' = "data:image/png;base64,([^"]+)"'))[1], "base64");
 const nFotos = (n) => pag.waitForFunction((x) => document.querySelectorAll("#photo-preview-grid .photo-preview-item").length === x, n, { timeout: 5000 });
@@ -110,6 +127,10 @@ vale('o campo diz "Esta foto é da cor:"', e.rotulos.every((r) => r === "Esta fo
 vale('as opções são "Todas as cores" e as cores do produto, sem repetir', e.opcoes.every((o) => igual(o, ["Todas as cores", "Azul", "Preto"])), e.opcoes[0]);
 vale("a foto azul aparece marcada como Azul, as outras em Todas", igual(e.valores, ["", "Azul", ""]), e.valores);
 vale("tem a dica de como o site usa isso", /aparece a foto marcada/.test(e.dica), e.dica);
+let f = await envioFotos();
+vale("produto com cor: some o botão grande de pôr fotos e o Remover todas", !f.botao && !f.removerTodas, f);
+vale("as fotos que já existem continuam em Fotos do item, cada uma com o x para tirar", f.area && f.fotos === 3 && f.xis === 3, f);
+vale("o recado do título manda pôr a foto no quadrado de cada cor", f.recado === "A foto de cada cor entra pelo quadrado dela, em Cores e tamanhos. A primeira foto é a principal.", f.recado);
 
 console.log("\n== marcar a preta e salvar ==");
 await escolher(2, "Preto");
@@ -166,16 +187,40 @@ await pag.locator('#variant-list [data-remove-variant="0"]').click();
 await pag.waitForTimeout(150);
 e = await estado();
 vale("com fotos e sem cor nenhuma, não aparece campo nem recado", e.fotos === 3 && e.valores.every((v) => v === null) && !e.dica, e);
+f = await envioFotos();
+vale("tirando todas as cores, o botão grande de pôr fotos volta, com o recado de antes", f.botao && f.removerTodas && f.fotos === 3 && /^Adicione até 4 fotos/.test(f.recado), f);
 await pag.locator("#btn-cancel").click();
 await editar("p3");
 await pag.locator("#product-type").selectOption("Serviço");
 await pag.waitForTimeout(150);
 e = await estado();
 vale("virando serviço, o campo some", e.valores.every((v) => v === null) && !e.dica, e.valores);
+f = await envioFotos();
+vale("serviço tem o botão grande de pôr fotos", f.botao && f.removerTodas, f);
 await pag.locator("#btn-cancel").click();
 await editar("p1");
 e = await estado();
 vale("produto sem cores e sem fotos não ganha nada", e.quais.length === 0 && e.fotos === 0 && !e.dica, e);
+f = await envioFotos();
+vale("produto sem cor tem o botão grande e o Sem fotos, como antes", f.botao && f.semFotos && /^Adicione até 4 fotos/.test(f.recado), f);
+await pag.locator("#btn-add-color").click();
+await pag.waitForTimeout(100);
+f = await envioFotos();
+vale("cor nova ainda sem nome não esconde o botão", f.botao, f);
+await corInputs.nth(0).fill("Azul");
+await pag.waitForTimeout(100);
+f = await envioFotos();
+vale("escrevendo o nome da cor, o botão grande some; sem foto nenhuma, some também o Sem fotos", !f.botao && !f.area && !f.semFotos && /quadrado dela/.test(f.recado), f);
+await corInputs.nth(0).fill("");
+await pag.waitForTimeout(100);
+f = await envioFotos();
+vale("apagando o nome da cor, o botão volta", f.botao && f.semFotos && /^Adicione até 4 fotos/.test(f.recado), f);
+await corInputs.nth(0).fill("Azul");
+await pag.waitForTimeout(100);
+await pag.locator('#variant-list [data-remove-variant="0"]').click();
+await pag.waitForTimeout(100);
+f = await envioFotos();
+vale("tirando a cor, o botão volta", f.botao && f.semFotos, f);
 await pag.locator("#btn-cancel").click();
 
 console.log("\n== o botão de foto dentro de cada cor ==");
@@ -242,6 +287,8 @@ await corInputs.nth(0).fill("Vermelho");
 await pag.waitForTimeout(100);
 l = await linhas();
 vale('escrevendo Vermelho, aparece o quadrado "Adicionar foto Vermelho" dentro da cor', l.length === 1 && l[0].quadro === "ativo" && l[0].quadroTexto === "Adicionar foto Vermelho", l);
+f = await envioFotos();
+vale("com a cor escrita, o botão grande some e a foto que já tinha entrado continua ali", !f.botao && f.fotos === 1 && f.xis === 1, f);
 const [esc2] = await Promise.all([pag.waitForEvent("filechooser"), pag.locator('#variant-list [data-av-cor-escolher="0"]').click()]);
 await esc2.setFiles({ name: "vermelho.jpg", mimeType: "image/jpeg", buffer: readFileSync(new URL("../site/teste/foto-b.jpg", import.meta.url)) });
 await nFotos(2);
@@ -263,22 +310,26 @@ await pag.locator("#btn-new-product").click();
 await pag.waitForSelector("#modal-product.open");
 await pag.locator("#product-name").fill("Rasteirinha");
 await pag.locator("#product-price").fill("39.90");
+f = await envioFotos();
+vale("cadastro novo, ainda sem cor: tem o botão grande de pôr fotos", f.botao && f.semFotos, f);
 await pag.locator("#btn-add-color").click();
-await pag.locator('#variant-list input[data-variant-field="cor"]').nth(0).fill("Azul");
+await corInputs.nth(0).fill("Azul");
 await pag.locator("#btn-add-color").click();
-await pag.locator('#variant-list input[data-variant-field="cor"]').nth(1).fill("Preto");
-await pag.locator("#product-photo").setInputFiles([
-  { name: "azul.png", mimeType: "image/png", buffer: png("FOTO_AZUL") },
-  { name: "preta.png", mimeType: "image/png", buffer: png("FOTO_PRETA") }
-]);
-await pag.waitForFunction(() => document.querySelectorAll("#photo-preview-grid .av-cor-foto select").length === 2, null, { timeout: 5000 });
-e = await estado();
-vale("as fotos novas chegam com o campo, em Todas as cores", igual(e.valores, ["", ""]) && igual(e.opcoes[0], ["Todas as cores", "Azul", "Preto"]), e);
-await escolher(0, "Azul");
-await escolher(1, "Preto");
+await corInputs.nth(1).fill("Preto");
+await pag.waitForTimeout(100);
+f = await envioFotos();
+vale("com Azul e Preto escritos, o botão grande some e fica só o recado", !f.botao && !f.area && /quadrado dela/.test(f.recado), f);
+await pag.locator('#variant-list [data-av-cor-arquivo="0"]').setInputFiles({ name: "azul.png", mimeType: "image/png", buffer: png("FOTO_AZUL") });
+await nFotos(1);
+await pag.locator('#variant-list [data-av-cor-arquivo="1"]').setInputFiles({ name: "preta.png", mimeType: "image/png", buffer: png("FOTO_PRETA") });
+await nFotos(2);
+await pag.waitForTimeout(150);
+e = await estado(); l = await linhas(); f = await envioFotos();
+vale("cada foto entra pelo quadrado da cor, já marcada com ela", igual(e.valores, ["Azul", "Preto"]) && l[0].posicao === 0 && l[1].posicao === 1, { valores: e.valores, linhas: l });
+vale("e aparece em Fotos do item, com o x, sem o botão grande", f.area && f.fotos === 2 && f.xis === 2 && !f.botao, f);
 envio = await salvar();
-const marcasNovas = envio ? envio.catalogo.imagens.map((t) => t.length + ":" + t.slice(-32)) : [];
-vale("salva a cor presa a cada foto nova", envio && igual(envio.catalogo.fotos_cor, { [marcasNovas[0]]: "Azul", [marcasNovas[1]]: "Preto" }), envio && envio.catalogo.fotos_cor);
+const marcasNovas = marcasDe(envio);
+vale("salva a cor presa a cada foto nova", envio && marcasNovas.length === 2 && igual(envio.catalogo.fotos_cor, { [marcasNovas[0]]: "Azul", [marcasNovas[1]]: "Preto" }), envio && envio.catalogo.fotos_cor);
 
 console.log("\n== quem salva por outro caminho não apaga a marcação ==");
 await abrir(B);
@@ -350,6 +401,19 @@ if (folhas.length) {
     vale(nome + ": os três campos aparecem inteiros, com altura de toque", medida.selVisiveis === 3, medida);
     vale(nome + ": cada campo fica embaixo da sua foto, sem cobrir a foto", medida.abaixoDaFoto && medida.fotoInteira, medida);
     vale(nome + ": a tela não rola para o lado", !medida.rolaDeLado, medida);
+    const fotosItem = await p2.evaluate(() => {
+      const entrada = document.getElementById("product-photo");
+      const area = entrada.closest(".photo-area"), grade = document.getElementById("photo-preview-grid");
+      return {
+        botao: entrada.getClientRects().length > 0,
+        removerTodas: document.getElementById("btn-remove-photo").getClientRects().length > 0,
+        grade: Math.round(grade.getBoundingClientRect().width),
+        area: Math.round(area.getBoundingClientRect().width)
+      };
+    });
+    vale(nome + ": com cor, o botão grande de fotos e o Remover todas não aparecem", !fotosItem.botao && !fotosItem.removerTodas, fotosItem);
+    vale(nome + ": as fotos ocupam a largura toda da caixa", fotosItem.grade >= fotosItem.area - 40, fotosItem);
+    await p2.locator("#product-photo").locator("xpath=ancestor::div[contains(concat(' ', normalize-space(@class), ' '), ' full ')][1]").screenshot({ path: PASTA + "/crm-fotos-item-" + nome + ".png" });
     vale(nome + ': "Todas as cores" cabe inteiro na caixa', medida.textoCabe, medida);
     await p2.locator("#btn-add-color").click();
     await p2.locator('#variant-list input[data-variant-field="cor"]').nth(3).fill("Vermelho");

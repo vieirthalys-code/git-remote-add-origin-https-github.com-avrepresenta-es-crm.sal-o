@@ -1452,8 +1452,34 @@ const AJUDANTES = `
             ".av-cor-linha-acoes{display:flex;flex-direction:column;align-items:flex-start;gap:8px;min-width:0}" +
             ".av-cor-linha-botoes{display:flex;flex-wrap:wrap;gap:8px}" +
             ".av-cor-linha-texto{font-size:13px;font-weight:600;color:#4a4943}" +
-            ".av-cor-linha-nota{font-size:12.5px;line-height:1.4;color:#6b6a63}";
+            ".av-cor-linha-nota{font-size:12.5px;line-height:1.4;color:#6b6a63}" +
+            /* com cor, "Fotos do item" fica so com as fotos que ja existem */
+            ".av-fotos-por-cor .photo-controls{display:none!important}" +
+            ".av-fotos-por-cor .photo-area-multiple{grid-template-columns:minmax(0,1fr)!important}" +
+            ".av-fotos-por-cor.av-fotos-vazias .photo-area{display:none!important}";
         document.head.appendChild(s);
+    }
+    /* Com cor, a foto entra pelo quadrado de cada cor em "Cores e tamanhos":
+       some o envio de "Fotos do item" (o botao de escolher arquivos e o
+       Remover todas). As fotos que ja existem continuam ali, com o x para
+       tirar; sem foto nenhuma, fica so o titulo com o recado. Sem cor, ou
+       servico, fica como sempre foi. */
+    const AV_FOTOS_TEXTO_COR = "A foto de cada cor entra pelo quadrado dela, em Cores e tamanhos. A primeira foto é a principal.";
+    function avCorEnvioPintar() {
+        const entrada = elements.photo;
+        const bloco = entrada && entrada.closest ? entrada.closest(".full") : null;
+        if (!bloco) return;
+        avCorFotosEstilo();
+        const servico = elements.type && elements.type.value === "Serviço";
+        const comCor = !servico && avCoresDe(draftVariants).length > 0;
+        bloco.classList.toggle("av-fotos-por-cor", comCor);
+        bloco.classList.toggle("av-fotos-vazias", comCor && !draftImages.length);
+        const nota = bloco.querySelector(".field-title-row small");
+        if (nota) {
+            if (!nota.hasAttribute("data-av-texto")) nota.setAttribute("data-av-texto", nota.textContent);
+            const texto = comCor ? AV_FOTOS_TEXTO_COR : nota.getAttribute("data-av-texto");
+            if (nota.textContent !== texto) nota.textContent = texto;
+        }
     }
     function avCorFotosPintar() {
         const grade = elements.photoPreviewGrid;
@@ -1526,6 +1552,7 @@ const AJUDANTES = `
         return -1;
     }
     function avCorLinhasPintar() {
+        try { avCorEnvioPintar(); } catch (e) {}
         const lista = elements.variantList;
         if (!lista) return;
         avCorFotosEstilo();

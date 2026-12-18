@@ -299,8 +299,9 @@ pedido não sente: o cliente segue para o WhatsApp do mesmo jeito.
 ## Foto de cada cor
 
 No CRM, em **Cores e tamanhos**, cada cor tem um quadrado azul tracejado,
-**Adicionar foto**, e com duas cores ou mais há também, embaixo de
-cada foto, o campo **Esta foto é da cor:** (passo a passo em
+**Adicionar foto**. Produto com cor não tem mais o botão grande de **Fotos do
+item**: a foto entra pelo quadrado da cor. Com duas cores ou mais há também,
+embaixo de cada foto, o campo **Esta foto é da cor:** (passo a passo em
 `catalogo/crm/LEIA-ME.md`). No site, quando o cliente toca
 numa cor, a foto grande passa para a foto marcada com aquela cor, e as
 miniaturas das outras cores somem. Foto em "Todas as cores" aparece com

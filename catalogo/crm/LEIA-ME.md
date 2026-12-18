@@ -184,10 +184,15 @@ com a cor. Depois disso, o quadrado mostra a foto (tocar nela troca), com
 33 e Azul 34) usa a foto da primeira; linha sem nome de cor mostra o quadrado
 apagado, pedindo o nome. Funciona com uma cor só.
 
-O botão grande de **Fotos do item** continua para foto que vale para qualquer
-cor e para produto sem cor (um batom). Com duas cores ou mais, aparece também,
-embaixo de cada foto, **Esta foto é da cor:**, para marcar uma foto que já
-está lá; **Todas as cores** é o padrão. Em serviço, nada disso aparece.
+Com cor, o botão grande de **Fotos do item** (escolher arquivos e **Remover
+todas as fotos**) some: a foto entra só pelo quadrado da cor, e o título diz
+isso. As fotos que já estão no produto continuam ali, cada uma com o **×** para
+tirar; sem foto nenhuma, fica só o título. Cor nova ainda sem nome não esconde
+o botão; apagar o nome, tirar a cor ou virar serviço traz o botão de volta.
+Produto sem cor (um batom) e serviço ficam como sempre foram. Com duas cores
+ou mais, aparece também, embaixo de cada foto, **Esta foto é da cor:**, para
+marcar uma foto que já está lá; **Todas as cores** é o padrão. Em serviço,
+nada disso aparece.
 
 Apagar uma foto leva a marcação junto. Trocar o nome da cor leva a foto junto
 (Preto vira Preta; com duas linhas Preto, vai quando a última muda), menos
@@ -241,7 +246,7 @@ node edicao-rapida.mjs  # 57 conferências no navegador (os dois botões)
 node loja.mjs           # 67 conferências no navegador (a tela da loja)
 node pedidos.mjs        # 72 conferências no navegador (Pedidos do site)
 node avisos.mjs         # 49 conferências no navegador (o quadro do aviso)
-node fotos-cor.mjs      # 78 conferências no navegador (foto de cada cor)
+node fotos-cor.mjs      # 98 conferências no navegador (foto de cada cor)
 node aplicativo/montar.mjs       # monta o bloco do av-agenda-tema
 node aplicativo/teste-rotas.mjs  # 60 conferências das rotas do aviso
 node gerar.mjs          # escreve novo-trecho.txt e mostra a impressão digital
@@ -415,3 +420,12 @@ não desliga nada. Esperei 40 segundos: a página passou a pedir
 byte com o arquivo testado (`ba175644…`, 165.937 bytes), ainda com o quadrado
 da foto: 33 + 57 + 67 + 72 + 49 + 78, mais as 60 das rotas. Para desfazer,
 reimplantar a versão 93.
+
+Em seguida ela pediu "tire o botão grande de fotos quando tiver cor": versão
+95 do `av-agenda-tema` (só a lista de remendos; ligações e segredo iguais;
+lido de volta, o worker no ar é byte a byte o montado, sha `4e5cde63…`,
+450.404 caracteres). Com cor, o envio de **Fotos do item** some e a foto entra
+pelo quadrado da cor. Esperei 40 segundos: a página passou a pedir
+`/av-cat-precos.js?v=20261213-cat5-r1j1jmrx`, e as três buscas vieram byte a
+byte com o arquivo testado (`d27e70dc…`, 167.679 bytes): 33 + 57 + 67 + 72 +
+49 + 98, mais as 60 das rotas. Para desfazer, reimplantar a versão 94.
